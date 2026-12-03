@@ -60,6 +60,30 @@ loginForm.addEventListener("submit", (event) => {
 
 document.getElementById("admin-logout").addEventListener("click", logOut);
 
+// ---------- Sidebar navigation: show one section at a time ----------
+const ADMIN_VIEWS = ["dashboard", "orders", "products", "archive", "creators", "tools"];
+
+function showView() {
+  const hashView = location.hash.slice(1);
+  const view = ADMIN_VIEWS.includes(hashView) ? hashView : "dashboard";
+
+  document.querySelectorAll("[data-view]").forEach((section) => {
+    section.hidden = section.dataset.view !== view;
+  });
+
+  document.querySelectorAll("[data-view-link]").forEach((link) => {
+    const active = link.dataset.viewLink === view;
+    link.classList.toggle("is-active", active);
+    if (active) link.setAttribute("aria-current", "page");
+    else link.removeAttribute("aria-current");
+  });
+
+  window.scrollTo(0, 0);
+}
+
+window.addEventListener("hashchange", showView);
+showView();
+
 function getOrderItems(order) {
   return Array.isArray(order.items) ? order.items : [];
 }
