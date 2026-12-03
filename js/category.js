@@ -145,6 +145,9 @@ function openProductModal(productCard) {
     button.setAttribute("aria-pressed", String(isSelected));
   });
 
+  fillSizeGuide(Number(productCard.dataset.productId), selectedProductSize);
+  rememberViewedProduct(productCard);
+
   productModal.hidden = false;
   document.body.style.overflow = "hidden";
   modalCloseButton.focus();

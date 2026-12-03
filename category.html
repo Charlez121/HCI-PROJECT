@@ -13,6 +13,27 @@
 </head>
 
 <body class="category-page">
+
+  <!-- ================= ANNOUNCEMENT TICKER ================= -->
+  <div class="ticker" role="region" aria-label="Store highlights">
+    <div class="ticker-track">
+      <ul class="ticker-group">
+        <li>Original streetwear from Quezon City</li>
+        <li>Cash on delivery or GCash</li>
+        <li>Designed with local creators</li>
+        <li>Inspired by ukay-ukay culture</li>
+        <li>Sizes S to XL with a size guide</li>
+      </ul>
+      <ul class="ticker-group" aria-hidden="true">
+        <li>Original streetwear from Quezon City</li>
+        <li>Cash on delivery or GCash</li>
+        <li>Designed with local creators</li>
+        <li>Inspired by ukay-ukay culture</li>
+        <li>Sizes S to XL with a size guide</li>
+      </ul>
+    </div>
+  </div>
+
   <header class="header">
     <a href="HCIPROJECT.html#home" class="logo">URBN</a>
 
@@ -96,6 +117,15 @@
           </div>
         </fieldset>
 
+        <details class="size-guide" id="size-guide">
+          <summary>Size guide</summary>
+          <table>
+            <thead><tr><th scope="col">Size</th><th scope="col" id="size-guide-col-1">Chest</th><th scope="col" id="size-guide-col-2">Length</th></tr></thead>
+            <tbody id="size-guide-rows"></tbody>
+          </table>
+          <p class="size-guide-note">Approximate body measurements in centimeters.</p>
+        </details>
+
         <div class="modal-quantity">
           <span>Quantity</span>
           <div class="modal-quantity-control">
@@ -115,6 +145,7 @@
   <script src="js/category.js"></script>
   <script src="js/cart.js"></script>
   <script src="js/filters.js"></script>
+  <script src="js/site-extras.js"></script>
 </body>
 
 </html>

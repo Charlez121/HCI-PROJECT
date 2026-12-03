@@ -149,7 +149,97 @@ function toggleWishlist(card, heartButton) {
   }
 
   saveWishlist(wishlist);
-  drawHeart(heartButton, wishlist.some((item) => item.id === productId));
+  const isSaved = wishlist.some((item) => item.id === productId);
+  drawHeart(heartButton, isSaved);
+
+  // Small "pop" and a message so the visitor sees that the save worked
+  if (isSaved) {
+    heartButton.classList.remove("pop");
+    void heartButton.offsetWidth;
+    heartButton.classList.add("pop");
+  }
+  if (typeof showToast === "function") {
+    const wishlistUrl = window.location.pathname.includes("/pages/") ? "wishlist.html" : "pages/wishlist.html";
+    showToast(isSaved ? "Saved to wishlist" : "Removed from wishlist", {
+      label: "View wishlist",
+      href: wishlistUrl
+    });
+  }
+}
+
+// ---------- Size guide (product pop-up) ----------
+// Approximate body measurements in centimeters for each category.
+const SIZE_GUIDES = {
+  tops: { columns: ["Chest", "Length"], sizes: { S: [96, 68], M: [102, 71], L: [108, 74], XL: [114, 77] } },
+  bottoms: { columns: ["Waist", "Inseam"], sizes: { S: [71, 76], M: [76, 78], L: [81, 80], XL: [86, 81] } },
+  outerwear: { columns: ["Chest", "Sleeve"], sizes: { S: [104, 60], M: [110, 62], L: [116, 64], XL: [122, 66] } }
+};
+
+function getProductCategory(productId) {
+  const product = defaultProducts.find((item) => item.id === productId);
+  return product ? product.category : "tops";
+}
+
+function highlightSizeGuideRow(size) {
+  document.querySelectorAll("#size-guide-rows tr").forEach((row) => {
+    row.classList.toggle("is-selected", row.dataset.size === size);
+  });
+}
+
+function fillSizeGuide(productId, selectedSize) {
+  const rows = document.getElementById("size-guide-rows");
+  if (!rows) return;
+
+  const guide = SIZE_GUIDES[getProductCategory(productId)] || SIZE_GUIDES.tops;
+  document.getElementById("size-guide-col-1").textContent = guide.columns[0];
+  document.getElementById("size-guide-col-2").textContent = guide.columns[1];
+  document.getElementById("size-guide").open = false;
+
+  rows.replaceChildren(...Object.entries(guide.sizes).map(([size, [first, second]]) => {
+    const row = document.createElement("tr");
+    row.dataset.size = size;
+    [size, `${first} cm`, `${second} cm`].forEach((value, index) => {
+      const cell = document.createElement(index === 0 ? "th" : "td");
+      if (index === 0) cell.scope = "row";
+      cell.textContent = value;
+      row.append(cell);
+    });
+    return row;
+  }));
+
+  highlightSizeGuideRow(selectedSize);
+}
+
+// Keep the highlighted row in step with the size buttons.
+document.querySelector(".modal-sizes")?.addEventListener("click", (event) => {
+  const sizeButton = event.target.closest(".modal-size");
+  if (sizeButton) highlightSizeGuideRow(sizeButton.textContent.trim());
+});
+
+// ---------- Recently viewed products ----------
+const RECENTLY_VIEWED_LIMIT = 6;
+
+function getRecentlyViewed() {
+  return JSON.parse(localStorage.getItem("recentlyViewed")) || [];
+}
+
+function saveRecentlyViewed(items) {
+  localStorage.setItem("recentlyViewed", JSON.stringify(items));
+}
+
+function rememberViewedProduct(card) {
+  const productId = Number(card.dataset.productId);
+  const image = card.querySelector(".product-image img");
+  const viewedProduct = {
+    id: productId,
+    name: card.querySelector(".product-name").textContent,
+    price: card.querySelector(".product-price").textContent,
+    image: image ? image.getAttribute("src") : "",
+    category: getProductCategory(productId)
+  };
+
+  const others = getRecentlyViewed().filter((item) => item.id !== productId);
+  saveRecentlyViewed([viewedProduct, ...others].slice(0, RECENTLY_VIEWED_LIMIT));
 }
 
 function addStockBadge(imageBox, text, cssClass) {
