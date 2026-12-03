@@ -477,6 +477,16 @@ function updateStock(productId, newStock) {
     return;
   }
   product.stock = stock;
+
+  if (stock === 0) {
+    product.archived = true;
+    product.archivedAt = new Date().toISOString();
+    saveProducts(products);
+    renderDashboard();
+    showMessage(`${product.name} is now out of stock and was automatically removed from the shop.`);
+    return;
+  }
+
   saveProducts(products);
   renderDashboard();
   showMessage("Stock updated.");
