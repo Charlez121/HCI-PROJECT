@@ -1,5 +1,5 @@
 // This demo password is client-side only and is not suitable for real security.
-const ADMIN_PASSWORD = "admin123";
+const ADMIN_PASSWORD = "hci2123";
 const LOW_STOCK_LIMIT = 5;
 
 const loginSection = document.getElementById("admin-login");
@@ -85,6 +85,7 @@ function renderDashboard() {
   renderOrders(orders);
   renderStockTable(products);
   renderArchiveTable(products);
+  renderDesignSubmissions();
 }
 
 function renderSummary(orders, products) {
@@ -188,21 +189,51 @@ function renderOrders(orders) {
   const tableBody = document.getElementById("orders-body");
   tableBody.replaceChildren();
 
-  const newestFirst = [...orders].sort(
-    (left, right) => new Date(right.date).getTime() - new Date(left.date).getTime()
-  );
+  const newestFirst = [...orders].sort((left, right) => {
+    const leftDate = new Date(left.date).getTime();
+    const rightDate = new Date(right.date).getTime();
+    const leftHasDate = Number.isFinite(leftDate);
+    const rightHasDate = Number.isFinite(rightDate);
+
+    if (leftHasDate !== rightHasDate) return leftHasDate ? -1 : 1;
+    if (!leftHasDate) return 0;
+    return rightDate - leftDate;
+  });
   if (newestFirst.length === 0) {
-    tableBody.append(emptyRow("No orders yet.", 7));
+    tableBody.append(emptyRow("No orders yet.", 8));
     return;
   }
 
   newestFirst.forEach((order) => {
     const items = getOrderItems(order);
+    const shipping = order.shipping;
+    const status = ORDER_STEPS.includes(order.status) ? order.status : ORDER_STEPS[0];
     const customerCell = createElement("td", "admin-wrap-cell");
     customerCell.append(
       createElement("div", "", order.customerName || "Customer"),
-      createElement("div", "admin-sub", order.email || "")
+      createElement("div", "admin-sub", `${order.email || ""}${order.phone ? `, ${order.phone}` : ""}`)
     );
+    if (shipping) {
+      customerCell.append(createElement(
+        "div",
+        "admin-sub",
+        `${shipping.address}, Brgy. ${shipping.barangay}, ${shipping.city}, ${shipping.province} ${shipping.postalCode}`
+      ));
+      if (shipping.notes) {
+        customerCell.append(createElement("div", "admin-sub", `Note: ${shipping.notes}`));
+      }
+    }
+
+    const paymentCell = createElement("td", "admin-wrap-cell");
+    if (order.payment) {
+      paymentCell.append(createElement("div", "", order.payment.method || "-"));
+      if (order.payment.reference) {
+        paymentCell.append(createElement("div", "admin-sub", `Ref: ${order.payment.reference}`));
+      }
+    } else {
+      paymentCell.textContent = "-";
+    }
+
     const itemsCell = createElement(
       "td",
       "admin-wrap-cell",
@@ -211,13 +242,21 @@ function renderOrders(orders) {
     const date = new Date(order.date);
     const dateText = Number.isNaN(date.getTime()) ? "Unknown" : date.toLocaleDateString();
     const actionCell = createElement("td");
-    if (order.status === "Pending") {
-      const completeButton = createElement("button", "admin-btn", "Mark completed");
-      completeButton.addEventListener("click", () => completeOrder(order.id));
-      actionCell.append(completeButton);
+    const statusIndex = ORDER_STEPS.indexOf(status);
+    if (statusIndex < ORDER_STEPS.length - 1) {
+      const nextStatus = ORDER_STEPS[statusIndex + 1];
+      const advanceButton = createElement("button", "admin-btn", `Mark ${nextStatus}`);
+      advanceButton.addEventListener("click", () => advanceOrder(order.id));
+      actionCell.append(advanceButton);
     } else {
       actionCell.textContent = "—";
     }
+
+    const statusCell = createElement("td");
+    const statusClass = status === "Pending" || status === "Completed"
+      ? ""
+      : "status-progress";
+    statusCell.append(createElement("span", `status ${statusClass}`.trim(), status));
 
     const row = createElement("tr");
     row.append(
@@ -226,7 +265,8 @@ function renderOrders(orders) {
       customerCell,
       itemsCell,
       createElement("td", "", peso(order.total)),
-      createElement("td", "", order.status || "Pending"),
+      paymentCell,
+      statusCell,
       actionCell
     );
     tableBody.append(row);
@@ -309,6 +349,96 @@ function renderArchiveTable(products) {
   });
 }
 
+function renderDesignSubmissions() {
+  const tableBody = document.getElementById("design-submissions-body");
+  const submissions = getDesignSubmissions();
+  tableBody.replaceChildren();
+
+  if (submissions.length === 0) {
+    tableBody.append(emptyRow("No creator design submissions yet.", 6));
+    return;
+  }
+
+  submissions.forEach((submission) => {
+    const designerCell = createElement("td", "admin-wrap-cell");
+    designerCell.append(
+      createElement("div", "", submission.name),
+      createElement("div", "admin-sub", submission.email)
+    );
+
+    const conceptCell = createElement("td", "admin-wrap-cell");
+    conceptCell.append(
+      createElement("strong", "", submission.title),
+      createElement("div", "admin-sub", submission.description)
+    );
+
+    const linkCell = createElement("td");
+    if (submission.designUrl) {
+      try {
+        const designUrl = new URL(submission.designUrl);
+        if (designUrl.protocol === "https:" || designUrl.protocol === "http:") {
+          const link = createElement("a", "", "Open design");
+          link.href = designUrl.href;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          linkCell.append(link);
+        } else {
+          linkCell.textContent = "Invalid link";
+        }
+      } catch {
+        linkCell.textContent = "Invalid link";
+      }
+    } else {
+      linkCell.textContent = "—";
+    }
+
+    const submittedDate = new Date(submission.submittedAt);
+    const dateText = Number.isNaN(submittedDate.getTime())
+      ? "Unknown"
+      : submittedDate.toLocaleDateString();
+    const status = submission.status === "Reviewed" ? "Reviewed" : "New";
+    const statusCell = createElement("td");
+    statusCell.append(createElement(
+      "span",
+      status === "New" ? "status status-low" : "status status-ok",
+      status
+    ));
+    const actionCell = createElement("td");
+    if (status === "New") {
+      const reviewButton = createElement("button", "admin-btn", "Mark reviewed");
+      reviewButton.addEventListener("click", () => markDesignSubmissionReviewed(submission.id));
+      actionCell.append(reviewButton);
+    } else {
+      actionCell.textContent = "—";
+    }
+
+    const row = createElement("tr");
+    row.append(
+      createElement("td", "", dateText),
+      designerCell,
+      conceptCell,
+      linkCell,
+      statusCell,
+      actionCell
+    );
+    tableBody.append(row);
+  });
+}
+
+function markDesignSubmissionReviewed(submissionId) {
+  const submissions = getDesignSubmissions();
+  const submission = submissions.find((item) => String(item.id) === String(submissionId));
+  if (!submission) {
+    showMessage("That design submission could not be found.");
+    return;
+  }
+
+  submission.status = "Reviewed";
+  saveDesignSubmissions(submissions);
+  renderDesignSubmissions();
+  showMessage(`"${submission.title}" marked reviewed.`);
+}
+
 function updateStock(productId, newStock) {
   const stock = Number(newStock);
   if (!Number.isInteger(stock) || stock < 0) {
@@ -358,18 +488,104 @@ function restoreProduct(productId) {
   showMessage(`${product.name} was restored.`);
 }
 
-function completeOrder(orderId) {
+function advanceOrder(orderId) {
   const orders = getOrders();
   const order = orders.find((savedOrder) => String(savedOrder.id) === String(orderId));
   if (!order) {
     showMessage("That order could not be found.");
     return;
   }
-  order.status = "Completed";
+
+  const currentIndex = ORDER_STEPS.indexOf(order.status);
+  const nextIndex = currentIndex < 0 ? 1 : currentIndex + 1;
+  if (nextIndex >= ORDER_STEPS.length) {
+    showMessage("That order is already completed.");
+    return;
+  }
+
+  order.status = ORDER_STEPS[nextIndex];
   saveOrders(orders);
   renderDashboard();
-  showMessage(`Order #${order.id} marked completed.`);
+  showMessage(`Order #${order.id} is now ${order.status}.`);
 }
+
+function createDemoOrder(product, date, index, existingOrderIds) {
+  let orderId;
+  do {
+    orderId = String(Math.floor(100000 + Math.random() * 900000));
+  } while (existingOrderIds.has(orderId));
+  existingOrderIds.add(orderId);
+
+  const qty = (index % 3) + 1;
+  const paymentMethod = index % 2 === 0 ? "Cash on Delivery" : "GCash";
+  return {
+    id: orderId,
+    date: date.toISOString(),
+    customerName: `Demo Customer ${index + 1}`,
+    email: "demo-customer@example.test",
+    phone: "09123456789",
+    shipping: {
+      fullName: `Demo Customer ${index + 1}`,
+      phone: "09123456789",
+      address: "123 Demo Street",
+      barangay: "Sample",
+      city: "Quezon City",
+      province: "Metro Manila",
+      postalCode: "1100",
+      notes: ""
+    },
+    payment: {
+      method: paymentMethod,
+      reference: paymentMethod === "GCash" ? `DEMO${String(index + 1).padStart(6, "0")}` : ""
+    },
+    items: [{ id: product.id, name: product.name, price: product.price, qty, size: "" }],
+    total: product.price * qty,
+    status: ORDER_STEPS[index % ORDER_STEPS.length]
+  };
+}
+
+function loadDemoData() {
+  const products = getProducts();
+  if (products.length === 0) {
+    showMessage("Demo data could not be loaded because there are no products.");
+    return;
+  }
+
+  const existingOrderIds = new Set(getOrders().map((order) => String(order.id)));
+  const now = new Date();
+  const demoOrders = Array.from({ length: 30 }, (_, index) => {
+    const orderDate = new Date(now);
+    orderDate.setDate(now.getDate() - (29 - index));
+    orderDate.setHours(12, 0, 0, 0);
+    return createDemoOrder(products[index % products.length], orderDate, index, existingOrderIds);
+  });
+
+  const exampleStockLevels = [12, 7, 3, 0, 2];
+  products.forEach((product, index) => {
+    product.stock = exampleStockLevels[index % exampleStockLevels.length];
+  });
+
+  saveProducts(products);
+  saveOrders([...getOrders(), ...demoOrders]);
+  renderDashboard();
+  showMessage("30 days of demo orders and example stock levels loaded. Existing orders were kept.");
+}
+
+function resetShopData() {
+  const confirmed = confirm(
+    "Reset shop data? This clears orders, stock changes, wishlists, saved addresses and carts. Customer accounts will be kept."
+  );
+  if (!confirmed) return;
+
+  saveProducts(JSON.parse(JSON.stringify(defaultProducts)));
+  saveOrders([]);
+  ["wishlist", "addresses", "cart"].forEach((key) => localStorage.removeItem(key));
+  renderDashboard();
+  showMessage("Shop data reset. Customer accounts were kept.");
+}
+
+document.getElementById("load-demo").addEventListener("click", loadDemoData);
+document.getElementById("reset-shop").addEventListener("click", resetShopData);
 
 if (sessionStorage.getItem("adminAuthenticated") === "true") {
   openDashboard();

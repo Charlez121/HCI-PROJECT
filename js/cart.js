@@ -206,66 +206,19 @@ if (cartList) {
     renderCart();
   });
 
-  // Finish checkout after requiring the visitor to log in.
+  // Continue to checkout after requiring the visitor to log in.
   const checkoutButton = document.getElementById("checkout");
   checkoutButton.addEventListener("click", () => {
-    const cartItems = getCart();
-    if (cartItems.length === 0) {
+    if (getCart().length === 0) {
       cartMessage.textContent = "Your cart is empty.";
       return;
     }
 
     if (!localStorage.getItem("currentUser")) {
-      window.location.href = "account.html?next=cart.html";
+      window.location.href = "account.html?next=checkout.html";
       return;
     }
 
-    const products = getProducts();
-    const quantitiesByProduct = new Map();
-    cartItems.forEach((item) => {
-      quantitiesByProduct.set(
-        item.id,
-        (quantitiesByProduct.get(item.id) || 0) + item.qty
-      );
-    });
-
-    for (const [productId, quantity] of quantitiesByProduct) {
-      const product = products.find((savedProduct) => savedProduct.id === productId);
-      if (product && quantity > product.stock) {
-        cartMessage.textContent = `Sorry, only ${product.stock} left of ${product.name}.`;
-        return;
-      }
-    }
-
-    const email = localStorage.getItem("currentUser");
-    const customer = (JSON.parse(localStorage.getItem("users")) || [])
-      .find((user) => user.email === email);
-    const order = {
-      id: Date.now().toString(),
-      date: new Date().toISOString(),
-      customerName: [customer?.firstName, customer?.lastName].filter(Boolean).join(" ") || "Customer",
-      email,
-      phone: customer?.phone || "",
-      items: cartItems.map((item) => ({
-        id: item.id,
-        name: item.name,
-        price: item.price,
-        qty: item.qty,
-        size: item.size
-      })),
-      total: cartItems.reduce((sum, item) => sum + item.price * item.qty, 0),
-      status: "Pending"
-    };
-
-    saveOrders([...getOrders(), order]);
-    cartItems.forEach((item) => {
-      const product = products.find((savedProduct) => savedProduct.id === item.id);
-      if (product) product.stock = Math.max(0, product.stock - item.qty);
-    });
-    saveProducts(products);
-
-    saveCart([]);
-    renderCart();
-    cartMessage.textContent = `Order #${order.id} placed! Thank you for shopping at URBN.`;
+    window.location.href = "checkout.html";
   });
 }

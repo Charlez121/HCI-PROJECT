@@ -85,6 +85,7 @@ if (searchForm && searchInput && suggestionList) {
   });
 
   searchForm.addEventListener("submit", (event) => {
+    if (searchableProducts.length === 0) return;
     event.preventDefault();
     const matches = filterProducts(searchInput.value);
     renderSearchSuggestions(matches);

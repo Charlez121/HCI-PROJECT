@@ -71,7 +71,9 @@ function showWelcomePanel() {
 function renderOrderHistory(email) {
   const orderList = document.getElementById("order-list");
   const orderCount = document.getElementById("order-count");
-  const orders = getOrders().filter((order) => order.email === email).reverse();
+  const orders = getOrders()
+    .filter((order) => order.email === email)
+    .sort((left, right) => new Date(right.date).getTime() - new Date(left.date).getTime());
 
   orderCount.textContent = `${orders.length} ${orders.length === 1 ? "order" : "orders"}`;
   orderList.replaceChildren();
@@ -97,15 +99,32 @@ function renderOrderHistory(email) {
       year: "numeric", month: "long", day: "numeric"
     });
     const itemSummary = document.createElement("p");
-    itemSummary.textContent = order.items.map((item) => `${item.name} × ${item.qty}`).join(", ");
-    const orderStatus = document.createElement("p");
-    orderStatus.textContent = `Status: ${order.status}`;
+    itemSummary.textContent = (Array.isArray(order.items) ? order.items : [])
+      .map((item) => `${item.name} × ${item.qty}`).join(", ");
+    const paymentLine = document.createElement("p");
+    paymentLine.textContent = order.payment ? `Payment: ${order.payment.method}` : "";
+
+    const tracker = document.createElement("ol");
+    const status = ORDER_STEPS.includes(order.status) ? order.status : ORDER_STEPS[0];
+    tracker.className = "order-tracker";
+    tracker.setAttribute("aria-label", `Order status: ${status}`);
+    const currentStep = ORDER_STEPS.indexOf(status);
+    ORDER_STEPS.forEach((step, index) => {
+      const stepItem = document.createElement("li");
+      stepItem.textContent = step;
+      if (index < currentStep) stepItem.className = "is-done";
+      if (index === currentStep) {
+        stepItem.className = "is-current";
+        stepItem.setAttribute("aria-current", "step");
+      }
+      tracker.append(stepItem);
+    });
 
     const orderTotal = document.createElement("strong");
     orderTotal.className = "order-total";
-    orderTotal.textContent = `₱ ${order.total.toFixed(2)}`;
+    orderTotal.textContent = `₱ ${Number(order.total || 0).toFixed(2)}`;
 
-    orderInfo.append(orderHeading, orderDate, itemSummary, orderStatus);
+    orderInfo.append(orderHeading, orderDate, itemSummary, paymentLine, tracker);
     row.append(orderInfo, orderTotal);
     orderList.append(row);
   });

@@ -2,9 +2,9 @@ const categoryCatalog = {
   tops: {
     title: "TOPS",
     products: [
-      { image: "t1.jpg", name: "Stay Gold Oversized Tee", price: 1299 },
-      { image: "t2.jpg", name: "Urban Graffiti Crop Tee", price: 899 },
-      { image: "t3.jpg", name: "Acid Wash Graphic Top", price: 1099 },
+      { image: "t1.jpg", name: "Nirvana Oversized Rock Tee", price: 1299 },
+      { image: "t2.jpg", name: "Black Graphic Streetwear Tee", price: 899 },
+      { image: "t3.jpg", name: "Korean Oversized Black Tee", price: 1099 },
       { image: "t4.jpg", name: "Street Style Boxy Tee", price: 1499 },
       { image: "t5.jpg", name: "Faded Black Logo Tee", price: 999 }
     ].map((product, index) => ({
@@ -16,18 +16,32 @@ const categoryCatalog = {
   },
   bottoms: {
     title: "BOTTOMS",
-    products: ["p1.jpg", "p2.jpg", "p3.jpg", "p4.jpg", "p5.jpg"].map(
-      (image, index) => ({
-        id: index + 5,
-        image: `assets/images/products/pants/${image}`,
-        name: "Product Name",
-        alt: "Pants"
-      })
-    )
+    products: [
+      { image: "p1.jpg", name: "Utility Cargo Pants", price: 1799 },
+      { image: "p2.jpg", name: "Relaxed Fit Denim", price: 1899 },
+      { image: "p3.jpg", name: "Everyday Wide-Leg Trousers", price: 1599 },
+      { image: "p4.jpg", name: "City Track Pants", price: 1699 },
+      { image: "p5.jpg", name: "Essential Workwear Pants", price: 1799 }
+    ].map((product, index) => ({
+      ...product,
+      id: index + 5,
+      image: `assets/images/products/pants/${product.image}`,
+      alt: product.name
+    }))
   },
   outerwear: {
     title: "OUTERWEAR",
-    products: []
+    products: [
+      { image: "assets/images/products/outerwear/o1.jpg", name: "Winter White Fleece Jacket", price: 2499 },
+      { image: "assets/images/products/outerwear/o2.jpg", name: "Minimal Cream Jacket", price: 2299 },
+      { image: "assets/images/products/outerwear/o3.jpg", name: "Heritage Navy Hunting Jacket", price: 2699 },
+      { image: "assets/images/products/outerwear/o4.jpg", name: "Plus Size Fleece Windbreaker", price: 2199 },
+      { image: "assets/images/products/outerwear/o5.jpg", name: "Cest Nous Leather Jacket", price: 2999 }
+    ].map((product, index) => ({
+      ...product,
+      id: index + 10,
+      alt: product.name
+    }))
   }
 };
 
@@ -119,6 +133,8 @@ function openProductModal(productCard) {
   modalImage.alt = image.alt;
   modalName.textContent = productCard.querySelector(".product-name").textContent;
   modalPrice.textContent = productCard.querySelector(".product-price").textContent;
+  document.getElementById("modal-note").textContent =
+    getProductDescription(Number(productCard.dataset.productId));
   modalQuantity.value = "1";
   modalQuantity.textContent = "1";
   selectedProductSize = "M";

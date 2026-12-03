@@ -91,7 +91,7 @@
             <!-- 3. Orders -->
             <section class="admin-panel">
                 <h2>Orders</h2>
-                <p class="admin-note">New orders come in as Pending. Press "Mark completed" once the order is done.</p>
+                <p class="admin-note">Use the button to move an order through each step: Pending, Preparing, Out for delivery, Completed. Customers see the progress in their account.</p>
 
                 <div class="admin-table-wrap">
                     <table class="admin-table">
@@ -102,6 +102,7 @@
                                 <th>Customer</th>
                                 <th>Items</th>
                                 <th>Total</th>
+                                <th>Payment</th>
                                 <th>Status</th>
                                 <th>Action</th>
                             </tr>
@@ -151,6 +152,39 @@
                         </thead>
                         <tbody id="archive-body"></tbody>
                     </table>
+                </div>
+            </section>
+
+            <!-- 6. Creator submissions -->
+            <section class="admin-panel">
+                <h2>Creator design submissions</h2>
+                <p class="admin-note">Review concepts submitted from the shop in this browser. Submissions are not shared across devices.</p>
+
+                <div class="admin-table-wrap">
+                    <table class="admin-table">
+                        <thead>
+                            <tr>
+                                <th>Submitted</th>
+                                <th>Designer</th>
+                                <th>Concept</th>
+                                <th>Design link</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="design-submissions-body"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 7. Demo tools -->
+            <section class="admin-panel">
+                <h2>Demo tools</h2>
+                <p class="admin-note">Load demo data adds 30 days of sample orders and sets example stock levels without removing existing orders. Reset shop data clears orders, stock changes, wishlists, saved addresses and carts in this browser. Accounts and creator submissions are kept.</p>
+
+                <div class="admin-actions">
+                    <button type="button" class="admin-btn" id="load-demo">Load demo data</button>
+                    <button type="button" class="admin-btn admin-btn-danger" id="reset-shop">Reset shop data</button>
                 </div>
             </section>
 

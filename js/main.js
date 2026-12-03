@@ -5,7 +5,7 @@ const navigationLinks = document.querySelectorAll(".nav-link");
 const navigationSections = Array.from(navigationLinks).map((link) => ({
   link,
   section: document.getElementById(link.hash.slice(1))
-}));
+})).filter((entry) => entry.section);
 
 function setActiveNavigationLink(activeLink) {
   navigationLinks.forEach((link) => {
@@ -30,6 +30,8 @@ function setActiveNavigationLink(activeLink) {
 }
 
 function updateActiveNavigationLink() {
+  if (!navigationSections.length) return;
+
   const header = document.querySelector(".header");
   const activeLine =
     window.scrollY + header.offsetHeight + Math.min(120, window.innerHeight * 0.25);
@@ -56,6 +58,8 @@ navigationLinks.forEach((link) => {
 window.addEventListener("scroll", updateActiveNavigationLink, { passive: true });
 window.addEventListener("resize", updateActiveNavigationLink);
 window.addEventListener("load", updateActiveNavigationLink);
+window.addEventListener("hashchange", updateActiveNavigationLink);
+window.addEventListener("pageshow", updateActiveNavigationLink);
 updateActiveNavigationLink();
 
 
@@ -136,6 +140,8 @@ function openProductModal(productCard) {
   modalImage.hidden = !productImage;
   modalName.textContent = productCard.querySelector(".product-name").textContent;
   modalPrice.textContent = productCard.querySelector(".product-price").textContent;
+  document.getElementById("modal-note").textContent =
+    getProductDescription(Number(productCard.dataset.productId));
   modalQuantity.value = "1";
   modalQuantity.textContent = "1";
   selectedProductSize = "M";

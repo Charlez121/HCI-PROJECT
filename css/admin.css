@@ -274,6 +274,11 @@
   background: #fde7e5;
 }
 
+.status-progress {
+  color: #1b4b7a;
+  background: #e4effa;
+}
+
 .admin-sub {
   color: var(--color-muted);
   font-size: 12px;
