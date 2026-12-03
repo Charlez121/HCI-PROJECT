@@ -158,7 +158,7 @@ if (hero && heroSlides.length) {
 
 // ---------- Scroll reveal ----------
 const revealElements = document.querySelectorAll(
-  ".product, .cards .card, .story-panel, .perk"
+  ".product, .cards .card, .story-panel"
 );
 const sectionTitles = document.querySelectorAll(".section-title");
 
