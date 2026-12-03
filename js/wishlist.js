@@ -6,9 +6,11 @@ function renderWishlist() {
   wishlistList.replaceChildren();
 
   if (items.length === 0) {
-    wishlistList.append(
-      createElement("p", "cart-empty", "Your wishlist is empty. Tap the heart on a product to save it here.")
-    );
+    const emptyMessage = createElement("p", "cart-empty", "Your wishlist is empty. Tap the heart on a product to save it here. ");
+    const shopLink = createElement("a", "empty-cta", "Browse new arrivals →");
+    shopLink.href = "../HCIPROJECT.html#newarrivals";
+    emptyMessage.append(shopLink);
+    wishlistList.append(emptyMessage);
     return;
   }
 
@@ -29,7 +31,7 @@ function renderWishlist() {
     );
 
     const addButton = createElement("button", "cart-remove", "Add to cart");
-    addButton.addEventListener("click", () => addWishlistItemToCart(item));
+    addButton.addEventListener("click", () => addWishlistItemToCart(item, imageContainer.querySelector("img")));
     const removeButton = createElement("button", "cart-remove", "Remove");
     removeButton.addEventListener("click", () => removeFromWishlist(item.id));
 
@@ -38,7 +40,7 @@ function renderWishlist() {
   });
 }
 
-function addWishlistItemToCart(item) {
+function addWishlistItemToCart(item, sourceImage) {
   const cartItems = getCart();
   const product = getProducts().find((saved) => saved.id === item.id);
   const alreadyInCart = cartItems
@@ -68,6 +70,7 @@ function addWishlistItemToCart(item) {
 
   saveCart(cartItems);
   showToast("Added to cart");
+  flyToCart(sourceImage);
 }
 
 function removeFromWishlist(productId) {

@@ -16,6 +16,26 @@
 
 <body id="home">
 
+  <!-- ================= ANNOUNCEMENT TICKER ================= -->
+  <div class="ticker" role="region" aria-label="Store highlights">
+    <div class="ticker-track">
+      <ul class="ticker-group">
+        <li>Original streetwear from Quezon City</li>
+        <li>Cash on delivery or GCash</li>
+        <li>Designed with local creators</li>
+        <li>Inspired by ukay-ukay culture</li>
+        <li>Sizes S to XL with a size guide</li>
+      </ul>
+      <ul class="ticker-group" aria-hidden="true">
+        <li>Original streetwear from Quezon City</li>
+        <li>Cash on delivery or GCash</li>
+        <li>Designed with local creators</li>
+        <li>Inspired by ukay-ukay culture</li>
+        <li>Sizes S to XL with a size guide</li>
+      </ul>
+    </div>
+  </div>
+
   <!-- ================= HEADER ================= -->
   <header class="header">
 
@@ -61,40 +81,54 @@
   <main class="main">
 
     <!-- Big banner slider (change the pictures in src) -->
-    <section class="box hero">
+    <section class="box hero" id="hero" aria-roledescription="carousel" aria-label="Featured collections">
 
-      <div class="slide active">
+      <div class="slide active" role="group" aria-roledescription="slide" aria-label="1 of 3" style="--focus: 50% 22%">
         <img src="assets/images/home/hero3.jpg" alt="">
         <div class="box-text">
           <p class="box-label">QUEZON CITY STREETWEAR</p>
           <h2 class="box-title">URBN</h2>
           <p class="box-sub">Original designs. Everyday fits. Made for your city.</p>
+          <a href="#newarrivals" class="hero-cta">Shop new arrivals <span aria-hidden="true">&rarr;</span></a>
         </div>
       </div>
 
-      <div class="slide">
+      <div class="slide" role="group" aria-roledescription="slide" aria-label="2 of 3" style="--focus: 50% 55%">
         <img src="assets/images/home/hero3.jpg" alt="">
         <div class="box-text">
           <p class="box-label">NEW ARRIVALS</p>
           <h2 class="box-title">Fresh Drops</h2>
           <p class="box-sub">Fresh pieces inspired by street style.</p>
+          <a href="category.html?category=tops" class="hero-cta">Shop tops <span aria-hidden="true">&rarr;</span></a>
         </div>
       </div>
 
-      <div class="slide">
+      <div class="slide" role="group" aria-roledescription="slide" aria-label="3 of 3" style="--focus: 50% 88%">
         <img src="assets/images/home/hero3.jpg" alt="">
         <div class="box-text">
           <p class="box-label">OUTERWEAR</p>
           <h2 class="box-title">Layer Up</h2>
           <p class="box-sub">Jackets built for the city.</p>
+          <a href="category.html?category=outerwear" class="hero-cta">Shop outerwear <span aria-hidden="true">&rarr;</span></a>
         </div>
       </div>
 
+      <button type="button" class="hero-arrow hero-prev" aria-label="Previous slide">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <button type="button" class="hero-arrow hero-next" aria-label="Next slide">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+
       <div class="dots">
-        <button class="dot active" aria-label="Slide 1"></button>
+        <button class="dot active" aria-label="Slide 1" aria-current="true"></button>
         <button class="dot" aria-label="Slide 2"></button>
         <button class="dot" aria-label="Slide 3"></button>
       </div>
+
+      <button type="button" class="hero-pause" aria-label="Pause slideshow" aria-pressed="false">
+        <span class="hero-pause-icon" aria-hidden="true"></span>
+      </button>
 
     </section>
 
@@ -125,6 +159,38 @@
         </div>
       </a>
 
+    </section>
+
+    <!-- Why shop here (each line is a real feature of this prototype) -->
+    <section class="perks" aria-label="Why shop at URBN">
+      <div class="perk">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="13" rx="2"/><path d="M2.5 10h19M6.5 15h4"/></svg>
+        <div>
+          <h3>Pay your way</h3>
+          <p>Cash on delivery or GCash at checkout.</p>
+        </div>
+      </div>
+      <div class="perk">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 5.2L19.5 9l-4 3.7 1.1 5.6L12 15.6 7.4 18.3l1.1-5.6-4-3.7 5.3-.8z"/></svg>
+        <div>
+          <h3>Made with local creators</h3>
+          <p>Original concepts from young QC designers.</p>
+        </div>
+      </div>
+      <div class="perk">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="8" width="19" height="8" rx="1.5"/><path d="M6.5 8v3M10 8v4.5M13.5 8v3M17 8v4.5"/></svg>
+        <div>
+          <h3>Find your fit</h3>
+          <p>Sizes S to XL with a size guide on every item.</p>
+        </div>
+      </div>
+      <div class="perk">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 6.5h11v9h-11zM13.5 9.5h4l3 3v3h-7"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>
+        <div>
+          <h3>Track every order</h3>
+          <p>Follow it from Pending to Completed.</p>
+        </div>
+      </div>
     </section>
 
     <!-- New arrivals -->
@@ -305,6 +371,15 @@
       </div>
     </section>
 
+    <!-- Recently viewed (filled by main.js; stays hidden until a product is opened) -->
+    <section class="recently-viewed" id="recently-viewed" aria-labelledby="recent-title" hidden>
+      <div class="recent-head">
+        <h2 class="recent-title" id="recent-title">RECENTLY VIEWED</h2>
+        <button type="button" class="recent-clear" id="recent-clear">Clear history</button>
+      </div>
+      <ul class="recent-list" id="recent-list"></ul>
+    </section>
+
   </main>
 
 
@@ -439,6 +514,15 @@
           </div>
         </fieldset>
 
+        <details class="size-guide" id="size-guide">
+          <summary>Size guide</summary>
+          <table>
+            <thead><tr><th scope="col">Size</th><th scope="col" id="size-guide-col-1">Chest</th><th scope="col" id="size-guide-col-2">Length</th></tr></thead>
+            <tbody id="size-guide-rows"></tbody>
+          </table>
+          <p class="size-guide-note">Approximate body measurements in centimeters.</p>
+        </details>
+
         <div class="modal-quantity">
           <span>Quantity</span>
           <div class="modal-quantity-control">
@@ -459,6 +543,7 @@
   <script src="js/search.js"></script>
   <script src="js/header-nav.js"></script>
   <script src="js/main.js"></script>
+  <script src="js/site-extras.js"></script>
 </body>
 
 </html>

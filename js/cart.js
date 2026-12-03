@@ -72,8 +72,53 @@ document.querySelectorAll(".add-cart").forEach((button) => {
 
     saveCart(cartItems);
     showToast("Added to cart");
+    flyToCart(productImage);
   });
 });
+
+
+// ---------- Fly-to-cart animation ----------
+// A small copy of the product photo flies into the cart icon, then the count bumps.
+function bumpCartBadge() {
+  if (!cartCountBadge) return;
+  cartCountBadge.classList.remove("bump");
+  void cartCountBadge.offsetWidth;
+  cartCountBadge.classList.add("bump");
+}
+
+function flyToCart(sourceImage) {
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const start = sourceImage?.getBoundingClientRect();
+  if (!cartLink || !start || !start.width || reduceMotion) {
+    bumpCartBadge();
+    return;
+  }
+
+  const end = cartLink.getBoundingClientRect();
+  const size = Math.min(start.width, start.height, 140);
+  const flyer = document.createElement("img");
+  flyer.src = sourceImage.src;
+  flyer.alt = "";
+  flyer.className = "cart-flyer";
+  flyer.style.width = `${size}px`;
+  flyer.style.height = `${size}px`;
+  flyer.style.left = `${start.left + start.width / 2 - size / 2}px`;
+  flyer.style.top = `${start.top + start.height / 2 - size / 2}px`;
+  document.body.append(flyer);
+
+  const moveX = end.left + end.width / 2 - (start.left + start.width / 2);
+  const moveY = end.top + end.height / 2 - (start.top + start.height / 2);
+  const flight = flyer.animate([
+    { transform: "translate(0, 0) scale(1)", opacity: 1 },
+    { transform: `translate(${moveX * 0.55}px, ${moveY * 0.55 - 60}px) scale(0.55)`, opacity: 1, offset: 0.55 },
+    { transform: `translate(${moveX}px, ${moveY}px) scale(0.1)`, opacity: 0.3 }
+  ], { duration: 800, easing: "cubic-bezier(0.55, 0, 0.35, 1)" });
+
+  flight.onfinish = () => {
+    flyer.remove();
+    bumpCartBadge();
+  };
+}
 
 
 // ---------- "Added to cart" message ----------
@@ -81,20 +126,44 @@ const toast = document.createElement("div");
 toast.className = "toast";
 document.body.append(toast);
 
+toast.setAttribute("role", "status");
+toast.setAttribute("aria-live", "polite");
+
 let toastTimer;
 
-function showToast(message) {
-  const cartPageLink = document.createElement("a");
-  cartPageLink.href = window.location.pathname.includes("/pages/")
-    ? "cart.html"
-    : "pages/cart.html";
-  cartPageLink.textContent = "View cart";
+// action (optional): { label, href } for a link, { label, onClick } for a button
+// (like "Undo"), or null for no action. Leave it out to get "View cart".
+function showToast(message, action) {
+  if (action === undefined) {
+    action = {
+      label: "View cart",
+      href: window.location.pathname.includes("/pages/") ? "cart.html" : "pages/cart.html"
+    };
+  }
 
-  toast.replaceChildren(message, cartPageLink);
+  const parts = [message];
+  if (action && action.href) {
+    const link = document.createElement("a");
+    link.href = action.href;
+    link.textContent = action.label;
+    parts.push(link);
+  } else if (action && action.onClick) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "toast-action";
+    button.textContent = action.label;
+    button.addEventListener("click", () => {
+      toast.classList.remove("show");
+      action.onClick();
+    });
+    parts.push(button);
+  }
+
+  toast.replaceChildren(...parts);
   toast.classList.add("show");
 
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove("show"), 2500);
+  toastTimer = setTimeout(() => toast.classList.remove("show"), action && action.onClick ? 5000 : 2500);
 }
 
 
@@ -116,9 +185,9 @@ function getCartImageUrl(imagePath) {
   return new URL(imagePath, new URL("../", document.baseURI)).href;
 }
 
-function createCartButton(label, productId, quantityChange) {
+function createCartButton(label, rowIndex, quantityChange) {
   const button = createElement("button", "", label);
-  button.dataset.id = productId;
+  button.dataset.index = rowIndex;
 
   if (quantityChange) {
     button.dataset.change = quantityChange;
@@ -132,12 +201,16 @@ function renderCart() {
   cartList.replaceChildren();
 
   if (cartItems.length === 0) {
-    cartList.append(createElement("p", "cart-empty", "Your cart is empty."));
+    const emptyMessage = createElement("p", "cart-empty", "Your cart is empty. ");
+    const shopLink = createElement("a", "empty-cta", "Browse new arrivals →");
+    shopLink.href = "../HCIPROJECT.html#newarrivals";
+    emptyMessage.append(shopLink);
+    cartList.append(emptyMessage);
     cartTotal.textContent = "₱ 0.00";
     return;
   }
 
-  cartItems.forEach((item) => {
+  cartItems.forEach((item, rowIndex) => {
     const row = createElement("div", "cart-item");
     const imageContainer = createElement("div", "cart-image");
 
@@ -158,18 +231,19 @@ function renderCart() {
     }
 
     const quantityControls = createElement("div", "cart-qty");
-    const decreaseButton = createCartButton("−", item.id, -1);
-    const increaseButton = createCartButton("+", item.id, 1);
-    decreaseButton.setAttribute("aria-label", "Less");
-    increaseButton.setAttribute("aria-label", "More");
+    const decreaseButton = createCartButton("−", rowIndex, -1);
+    const increaseButton = createCartButton("+", rowIndex, 1);
+    decreaseButton.setAttribute("aria-label", `One less ${item.name}`);
+    increaseButton.setAttribute("aria-label", `One more ${item.name}`);
     quantityControls.append(
       decreaseButton,
       createElement("span", "", item.qty),
       increaseButton
     );
 
-    const removeButton = createCartButton("Remove", item.id);
+    const removeButton = createCartButton("Remove", rowIndex);
     removeButton.className = "cart-remove";
+    removeButton.setAttribute("aria-label", `Remove ${item.name} from cart`);
 
     row.append(imageContainer, productDetails, quantityControls, removeButton);
     cartList.append(row);
@@ -190,18 +264,45 @@ if (cartList) {
     const button = event.target.closest("button");
     if (!button) return;
 
-    const productId = Number(button.dataset.id);
-    let cartItems = getCart();
+    // Each button knows its row, so two sizes of the same item stay separate.
+    const rowIndex = Number(button.dataset.index);
+    const cartItems = getCart();
+    const item = cartItems[rowIndex];
+    if (!item) return;
 
     if (button.dataset.change) {
-      const item = cartItems.find((cartItem) => cartItem.id === productId);
+      const product = getProducts().find((saved) => saved.id === item.id);
+      const inCart = cartItems
+        .filter((cartItem) => cartItem.id === item.id)
+        .reduce((total, cartItem) => total + cartItem.qty, 0);
+      if (Number(button.dataset.change) > 0 && product && inCart >= product.stock) {
+        showToast(`Only ${product.stock} left`, null);
+        return;
+      }
       item.qty += Number(button.dataset.change);
-      cartItems = cartItems.filter((cartItem) => cartItem.qty > 0);
-    } else {
-      cartItems = cartItems.filter((item) => item.id !== productId);
     }
 
     cartMessage.textContent = "";
+
+    if (!button.dataset.change || item.qty <= 0) {
+      // Removing a row can be undone for a few seconds
+      cartItems.splice(rowIndex, 1);
+      saveCart(cartItems);
+      renderCart();
+      item.qty = Math.max(item.qty, 1);
+      showToast(`Removed ${item.name}`, {
+        label: "Undo",
+        onClick: () => {
+          const currentItems = getCart();
+          currentItems.splice(Math.min(rowIndex, currentItems.length), 0, item);
+          saveCart(currentItems);
+          renderCart();
+          showToast("Item restored", null);
+        }
+      });
+      return;
+    }
+
     saveCart(cartItems);
     renderCart();
   });

@@ -64,28 +64,101 @@ updateActiveNavigationLink();
 
 
 // ---------- Hero slider ----------
+// Plays by itself, pauses while the visitor hovers or focuses it, and can be
+// paused for good with the pause button (or arrows / dots / swipe to move by hand).
+const hero = document.getElementById("hero");
 const heroSlides = document.querySelectorAll(".hero .slide");
 const heroDots = document.querySelectorAll(".hero .dot");
+const heroPauseButton = document.querySelector(".hero-pause");
+const HERO_SLIDE_TIME = 6000; // milliseconds each slide stays on screen
 let activeSlideIndex = 0;
+let heroElapsed = 0;
+let heroLastFrame = null;
+let heroIsHovered = false;
+let heroHasFocus = false;
+let heroIsPausedByUser = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function showHeroSlide(nextSlideIndex) {
+  const slideCount = heroSlides.length;
+  nextSlideIndex = (nextSlideIndex + slideCount) % slideCount;
+
   heroSlides[activeSlideIndex].classList.remove("active");
   heroDots[activeSlideIndex].classList.remove("active");
+  heroDots[activeSlideIndex].removeAttribute("aria-current");
+  heroDots[activeSlideIndex].style.setProperty("--progress", "0");
 
   activeSlideIndex = nextSlideIndex;
+  heroElapsed = 0;
 
   heroSlides[activeSlideIndex].classList.add("active");
   heroDots[activeSlideIndex].classList.add("active");
+  heroDots[activeSlideIndex].setAttribute("aria-current", "true");
 }
 
-heroDots.forEach((dot, index) => {
-  dot.addEventListener("click", () => showHeroSlide(index));
-});
+function drawHeroPauseButton() {
+  hero.classList.toggle("is-paused", heroIsPausedByUser);
+  heroPauseButton.setAttribute("aria-pressed", String(heroIsPausedByUser));
+  heroPauseButton.setAttribute("aria-label", heroIsPausedByUser ? "Play slideshow" : "Pause slideshow");
+}
+
+function runHeroTimer(time) {
+  const isPaused = heroIsPausedByUser || heroIsHovered || heroHasFocus;
+  if (heroLastFrame !== null && !isPaused) {
+    heroElapsed += Math.min(time - heroLastFrame, 100);
+  }
+  heroLastFrame = time;
+
+  if (heroElapsed >= HERO_SLIDE_TIME) showHeroSlide(activeSlideIndex + 1);
+  heroDots[activeSlideIndex].style.setProperty("--progress", String(heroElapsed / HERO_SLIDE_TIME));
+  requestAnimationFrame(runHeroTimer);
+}
+
+if (hero && heroSlides.length) {
+  heroDots.forEach((dot, index) => {
+    dot.addEventListener("click", () => showHeroSlide(index));
+  });
+  hero.querySelector(".hero-prev").addEventListener("click", () => showHeroSlide(activeSlideIndex - 1));
+  hero.querySelector(".hero-next").addEventListener("click", () => showHeroSlide(activeSlideIndex + 1));
+
+  heroPauseButton.addEventListener("click", () => {
+    heroIsPausedByUser = !heroIsPausedByUser;
+    drawHeroPauseButton();
+  });
+
+  hero.addEventListener("mouseenter", () => { heroIsHovered = true; });
+  hero.addEventListener("mouseleave", () => { heroIsHovered = false; });
+  hero.addEventListener("focusin", (event) => {
+    heroHasFocus = event.target.matches(":focus-visible");
+  });
+  hero.addEventListener("focusout", (event) => {
+    if (!hero.contains(event.relatedTarget)) heroHasFocus = false;
+  });
+
+  hero.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowLeft") showHeroSlide(activeSlideIndex - 1);
+    if (event.key === "ArrowRight") showHeroSlide(activeSlideIndex + 1);
+  });
+
+  // Swipe on phones and tablets
+  let swipeStartX = null;
+  hero.addEventListener("pointerdown", (event) => {
+    if (event.pointerType !== "mouse") swipeStartX = event.clientX;
+  });
+  hero.addEventListener("pointerup", (event) => {
+    if (swipeStartX === null) return;
+    const distance = event.clientX - swipeStartX;
+    swipeStartX = null;
+    if (Math.abs(distance) > 50) showHeroSlide(activeSlideIndex + (distance < 0 ? 1 : -1));
+  });
+
+  drawHeroPauseButton();
+  requestAnimationFrame(runHeroTimer);
+}
 
 
 // ---------- Scroll reveal ----------
 const revealElements = document.querySelectorAll(
-  ".product, .cards .card, .story-panel"
+  ".product, .cards .card, .story-panel, .perk"
 );
 const sectionTitles = document.querySelectorAll(".section-title");
 
@@ -130,10 +203,12 @@ const modalCloseButton = productModal.querySelector(".modal-close");
 const modalSizeButtons = productModal.querySelectorAll(".modal-size");
 let selectedProductCard = null;
 let selectedProductSize = "M";
+let modalOpener = null;
 
 function openProductModal(productCard) {
   const productImage = productCard.querySelector(".product-image img");
   selectedProductCard = productCard;
+  modalOpener = document.activeElement;
 
   modalImage.src = productImage ? productImage.src : "";
   modalImage.alt = productImage ? productImage.alt : "";
@@ -152,6 +227,9 @@ function openProductModal(productCard) {
     button.setAttribute("aria-pressed", String(isSelected));
   });
 
+  fillSizeGuide(Number(productCard.dataset.productId), selectedProductSize);
+  rememberViewedProduct(productCard);
+
   productModal.hidden = false;
   document.body.style.overflow = "hidden";
   modalCloseButton.focus();
@@ -160,8 +238,62 @@ function openProductModal(productCard) {
 function closeProductModal() {
   productModal.hidden = true;
   document.body.style.overflow = "";
-  selectedProductCard?.focus();
+  renderRecentlyViewed();
+
+  // Send focus back to where the visitor was (the viewed item now leads the recently viewed row)
+  if (modalOpener?.classList.contains("recent-item")) {
+    recentlyViewedList.querySelector(".recent-item")?.focus();
+  } else {
+    selectedProductCard?.focus();
+  }
 }
+
+
+// ---------- Recently viewed row ----------
+const recentlyViewedSection = document.getElementById("recently-viewed");
+const recentlyViewedList = document.getElementById("recent-list");
+
+function renderRecentlyViewed() {
+  if (!recentlyViewedSection) return;
+
+  const items = getRecentlyViewed();
+  recentlyViewedSection.hidden = items.length === 0;
+
+  recentlyViewedList.replaceChildren(...items.map((item) => {
+    const listItem = document.createElement("li");
+    const cardOnThisPage = document.querySelector(`.product[data-product-id="${item.id}"]`);
+    const link = document.createElement(cardOnThisPage ? "button" : "a");
+    link.className = "recent-item";
+
+    if (cardOnThisPage) {
+      link.type = "button";
+      link.addEventListener("click", () => openProductModal(cardOnThisPage));
+    } else {
+      link.href = `category.html?category=${item.category}`;
+    }
+
+    const image = document.createElement("img");
+    image.src = item.image;
+    image.alt = "";
+    const name = document.createElement("span");
+    name.className = "recent-name";
+    name.textContent = item.name;
+    const price = document.createElement("span");
+    price.className = "recent-price";
+    price.textContent = item.price;
+
+    link.append(image, name, price);
+    listItem.append(link);
+    return listItem;
+  }));
+}
+
+document.getElementById("recent-clear")?.addEventListener("click", () => {
+  saveRecentlyViewed([]);
+  renderRecentlyViewed();
+});
+
+renderRecentlyViewed();
 
 document.querySelectorAll(".product").forEach((productCard) => {
   productCard.tabIndex = 0;
