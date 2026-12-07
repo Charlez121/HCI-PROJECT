@@ -1,70 +1,27 @@
-const categoryCatalog = {
-  tops: {
-    title: "TOPS",
-    products: [
-      { image: "t1.jpg", name: "Nirvana Oversized Rock Tee", price: 1299 },
-      { image: "t2.jpg", name: "Black Graphic Streetwear Tee", price: 899 },
-      { image: "t3.jpg", name: "Korean Oversized Black Tee", price: 1099 },
-      { image: "t4.jpg", name: "Street Style Boxy Tee", price: 1499 },
-      { image: "t5.jpg", name: "Faded Black Logo Tee", price: 999 }
-    ].map((product, index) => ({
-      ...product,
-      id: index,
-      image: `assets/images/products/tshirts/${product.image}`,
-      alt: "T-shirt"
-    }))
-  },
-  bottoms: {
-    title: "BOTTOMS",
-    products: [
-      { image: "p1.jpg", name: "Utility Cargo Pants", price: 1799 },
-      { image: "p2.jpg", name: "Relaxed Fit Denim", price: 1899 },
-      { image: "p3.jpg", name: "Everyday Wide-Leg Trousers", price: 1599 },
-      { image: "p4.jpg", name: "City Track Pants", price: 1699 },
-      { image: "p5.jpg", name: "Essential Workwear Pants", price: 1799 }
-    ].map((product, index) => ({
-      ...product,
-      id: index + 5,
-      image: `assets/images/products/pants/${product.image}`,
-      alt: product.name
-    }))
-  },
-  outerwear: {
-    title: "OUTERWEAR",
-    products: [
-      { image: "assets/images/products/outerwear/o1.jpg", name: "Winter White Fleece Jacket", price: 2499 },
-      { image: "assets/images/products/outerwear/o2.jpg", name: "Minimal Cream Jacket", price: 2299 },
-      { image: "assets/images/products/outerwear/o3.jpg", name: "Heritage Navy Hunting Jacket", price: 2699 },
-      { image: "assets/images/products/outerwear/o4.jpg", name: "Plus Size Fleece Windbreaker", price: 2199 },
-      { image: "assets/images/products/outerwear/o5.jpg", name: "Cest Nous Leather Jacket", price: 2999 }
-    ].map((product, index) => ({
-      ...product,
-      id: index + 10,
-      alt: product.name
-    }))
-  }
-};
+const pageParams = new URLSearchParams(window.location.search);
+const searchQuery = (pageParams.get("q") || "").trim();
+const requestedCategory = pageParams.get("category");
+const categoryTitles = { tops: "TOPS", bottoms: "BOTTOMS", outerwear: "OUTERWEAR" };
 
-const requestedCategory = new URLSearchParams(window.location.search).get("category");
-const category = Object.prototype.hasOwnProperty.call(categoryCatalog, requestedCategory)
-  ? categoryCatalog[requestedCategory]
-  : null;
+function toCatalogProduct(product) {
+  return { ...product, image: getProductImage(product.id), alt: product.name };
+}
+
+let category = null;
+if (searchQuery) {
+  category = { title: "SEARCH RESULTS", products: searchCatalog(searchQuery).map(toCatalogProduct) };
+} else if (Object.prototype.hasOwnProperty.call(categoryTitles, requestedCategory)) {
+  category = {
+    title: categoryTitles[requestedCategory],
+    products: getProducts().filter((product) => product.category === requestedCategory).map(toCatalogProduct)
+  };
+}
+
 const categoryTitle = document.getElementById("category-title");
 const categoryProducts = document.getElementById("category-products");
 const emptyProductsMessage = document.getElementById("empty-products");
 const categoryScrollLabel = document.getElementById("category-scroll-label");
 const navigationLinks = document.querySelectorAll(".category-page .nav-link");
-const productModal = document.getElementById("product-modal");
-const modalImage = document.getElementById("modal-image");
-const modalName = document.getElementById("modal-name");
-const modalPrice = document.getElementById("modal-price");
-const modalQuantity = document.getElementById("modal-quantity");
-const modalAddButton = document.getElementById("modal-add");
-const modalCloseButton = productModal.querySelector(".modal-close");
-const modalSizeButtons = productModal.querySelectorAll(".modal-size");
-let selectedProductCard = null;
-let selectedProductSize = "M";
-
 navigationLinks.forEach((link) => {
   link.addEventListener("click", () => {
     navigationLinks.forEach((navigationLink) => {
@@ -101,17 +58,8 @@ function createCategoryProduct(product) {
   name.textContent = product.name;
   const price = document.createElement("p");
   price.className = "product-price";
-  price.textContent = product.price === undefined
-    ? "₱ 0.00"
-    : `₱ ${product.price.toLocaleString("en-PH")}`;
-  const colors = document.createElement("div");
-  colors.className = "product-colors";
-  colors.append(
-    document.createElement("span"),
-    document.createElement("span"),
-    document.createElement("span")
-  );
-  details.append(name, price, colors);
+  price.textContent = `₱ ${product.price.toLocaleString("en-PH")}`;
+  details.append(name, price);
 
   const addButton = document.createElement("button");
   addButton.className = "add-cart";
@@ -126,39 +74,6 @@ function createCategoryProduct(product) {
   return card;
 }
 
-function openProductModal(productCard) {
-  const image = productCard.querySelector(".product-image img");
-  selectedProductCard = productCard;
-  modalImage.src = image.src;
-  modalImage.alt = image.alt;
-  modalName.textContent = productCard.querySelector(".product-name").textContent;
-  modalPrice.textContent = productCard.querySelector(".product-price").textContent;
-  document.getElementById("modal-note").textContent =
-    getProductDescription(Number(productCard.dataset.productId));
-  modalQuantity.value = "1";
-  modalQuantity.textContent = "1";
-  selectedProductSize = "M";
-
-  modalSizeButtons.forEach((button) => {
-    const isSelected = button.textContent.trim() === selectedProductSize;
-    button.classList.toggle("is-selected", isSelected);
-    button.setAttribute("aria-pressed", String(isSelected));
-  });
-
-  fillSizeGuide(Number(productCard.dataset.productId), selectedProductSize);
-  rememberViewedProduct(productCard);
-
-  productModal.hidden = false;
-  document.body.style.overflow = "hidden";
-  modalCloseButton.focus();
-}
-
-function closeProductModal() {
-  productModal.hidden = true;
-  document.body.style.overflow = "";
-  selectedProductCard?.focus();
-}
-
 const productsOnSale = category ? category.products.filter((product) => {
   const saved = getProducts().find((savedProduct) => savedProduct.id === product.id);
   return !saved || !saved.archived;
@@ -170,21 +85,28 @@ if (category) {
   categoryScrollLabel.textContent = category.title;
   categoryProducts.replaceChildren(...productsOnSale.map(createCategoryProduct));
   setupProductCards();
-  categoryProducts.querySelectorAll(".product").forEach((productCard) => {
-    productCard.tabIndex = 0;
-    productCard.addEventListener("click", (event) => {
-      if (event.target.closest("button")) return;
-      openProductModal(productCard);
-    });
-    productCard.addEventListener("keydown", (event) => {
-      if (event.target !== productCard || !["Enter", " "].includes(event.key)) return;
-      event.preventDefault();
-      openProductModal(productCard);
-    });
-  });
+  if (searchQuery) document.querySelector(".search-input").value = searchQuery;
+  if (searchQuery && productsOnSale.length) {
+    const count = document.createElement("p");
+    count.className = "search-status search-count";
+    count.setAttribute("role", "status");
+    count.textContent = `${productsOnSale.length} ${productsOnSale.length === 1 ? "product" : "products"} found for "${searchQuery}".`;
+    categoryTitle.after(count);
+  }
   emptyProductsMessage.hidden = productsOnSale.length > 0;
   if (!productsOnSale.length) {
-    emptyProductsMessage.textContent = "No outerwear products are available yet.";
+    emptyProductsMessage.textContent = searchQuery
+      ? `No products match "${searchQuery}". Check the spelling, try a shorter word like "tee" or "jacket", or browse a category: `
+      : "No products are available in this category yet.";
+    if (searchQuery) {
+      Object.entries(categoryTitles).forEach(([key, title]) => {
+        const link = document.createElement("a");
+        link.className = "empty-cta";
+        link.href = `category.html?category=${key}`;
+        link.textContent = title.charAt(0) + title.slice(1).toLowerCase();
+        emptyProductsMessage.append(link, " ");
+      });
+    }
   }
 } else {
   document.title = "URBN | Clothing";
@@ -204,46 +126,3 @@ window.addEventListener("scroll", updateCategoryScrollLabel, { passive: true });
 window.addEventListener("resize", updateCategoryScrollLabel);
 updateCategoryScrollLabel();
 
-modalSizeButtons.forEach((button) => {
-  button.addEventListener("click", () => {
-    selectedProductSize = button.textContent.trim();
-    modalSizeButtons.forEach((sizeButton) => {
-      const isSelected = sizeButton === button;
-      sizeButton.classList.toggle("is-selected", isSelected);
-      sizeButton.setAttribute("aria-pressed", String(isSelected));
-    });
-  });
-});
-
-document.getElementById("modal-quantity-down").addEventListener("click", () => {
-  const quantity = Math.max(1, Number(modalQuantity.textContent) - 1);
-  modalQuantity.value = String(quantity);
-  modalQuantity.textContent = String(quantity);
-});
-
-document.getElementById("modal-quantity-up").addEventListener("click", () => {
-  const quantity = Number(modalQuantity.textContent) + 1;
-  modalQuantity.value = String(quantity);
-  modalQuantity.textContent = String(quantity);
-});
-
-modalAddButton.addEventListener("click", () => {
-  if (!selectedProductCard) return;
-
-  const addToCartButton = selectedProductCard.querySelector(".add-cart");
-  addToCartButton.dataset.quantity = modalQuantity.textContent;
-  addToCartButton.dataset.size = selectedProductSize;
-  addToCartButton.click();
-  delete addToCartButton.dataset.quantity;
-  delete addToCartButton.dataset.size;
-  closeProductModal();
-});
-
-modalCloseButton.addEventListener("click", closeProductModal);
-productModal.querySelector("[data-close-modal]").addEventListener("click", closeProductModal);
-
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !productModal.hidden) {
-    closeProductModal();
-  }
-});

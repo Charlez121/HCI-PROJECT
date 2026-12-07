@@ -192,63 +192,6 @@ document.querySelectorAll('.nav-link:not([href="#home"])').forEach((link) => {
   });
 });
 
-// ---------- Product details pop-up ----------
-const productModal = document.getElementById("product-modal");
-const modalImage = document.getElementById("modal-image");
-const modalName = document.getElementById("modal-name");
-const modalPrice = document.getElementById("modal-price");
-const modalQuantity = document.getElementById("modal-quantity");
-const modalAddButton = document.getElementById("modal-add");
-const modalCloseButton = productModal.querySelector(".modal-close");
-const modalSizeButtons = productModal.querySelectorAll(".modal-size");
-let selectedProductCard = null;
-let selectedProductSize = "M";
-let modalOpener = null;
-
-function openProductModal(productCard) {
-  const productImage = productCard.querySelector(".product-image img");
-  selectedProductCard = productCard;
-  modalOpener = document.activeElement;
-
-  modalImage.src = productImage ? productImage.src : "";
-  modalImage.alt = productImage ? productImage.alt : "";
-  modalImage.hidden = !productImage;
-  modalName.textContent = productCard.querySelector(".product-name").textContent;
-  modalPrice.textContent = productCard.querySelector(".product-price").textContent;
-  document.getElementById("modal-note").textContent =
-    getProductDescription(Number(productCard.dataset.productId));
-  modalQuantity.value = "1";
-  modalQuantity.textContent = "1";
-  selectedProductSize = "M";
-
-  modalSizeButtons.forEach((button) => {
-    const isSelected = button.textContent.trim() === selectedProductSize;
-    button.classList.toggle("is-selected", isSelected);
-    button.setAttribute("aria-pressed", String(isSelected));
-  });
-
-  fillSizeGuide(Number(productCard.dataset.productId), selectedProductSize);
-  rememberViewedProduct(productCard);
-
-  productModal.hidden = false;
-  document.body.style.overflow = "hidden";
-  modalCloseButton.focus();
-}
-
-function closeProductModal() {
-  productModal.hidden = true;
-  document.body.style.overflow = "";
-  renderRecentlyViewed();
-
-  // Send focus back to where the visitor was (the viewed item now leads the recently viewed row)
-  if (modalOpener?.classList.contains("recent-item")) {
-    recentlyViewedList.querySelector(".recent-item")?.focus();
-  } else {
-    selectedProductCard?.focus();
-  }
-}
-
-
 // ---------- Recently viewed row ----------
 const recentlyViewedSection = document.getElementById("recently-viewed");
 const recentlyViewedList = document.getElementById("recent-list");
@@ -261,16 +204,10 @@ function renderRecentlyViewed() {
 
   recentlyViewedList.replaceChildren(...items.map((item) => {
     const listItem = document.createElement("li");
-    const cardOnThisPage = document.querySelector(`.product[data-product-id="${item.id}"]`);
-    const link = document.createElement(cardOnThisPage ? "button" : "a");
-    link.className = "recent-item";
-
-    if (cardOnThisPage) {
-      link.type = "button";
-      link.addEventListener("click", () => openProductModal(cardOnThisPage));
-    } else {
-      link.href = `category.html?category=${item.category}`;
-    }
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "recent-item";
+    button.addEventListener("click", () => openProductModal(item.id, item.name));
 
     const image = document.createElement("img");
     image.src = item.image;
@@ -282,8 +219,8 @@ function renderRecentlyViewed() {
     price.className = "recent-price";
     price.textContent = item.price;
 
-    link.append(image, name, price);
-    listItem.append(link);
+    button.append(image, name, price);
+    listItem.append(button);
     return listItem;
   }));
 }
@@ -293,63 +230,5 @@ document.getElementById("recent-clear")?.addEventListener("click", () => {
   renderRecentlyViewed();
 });
 
+document.addEventListener("productmodal:close", renderRecentlyViewed);
 renderRecentlyViewed();
-
-document.querySelectorAll(".product").forEach((productCard) => {
-  productCard.tabIndex = 0;
-  productCard.addEventListener("click", (event) => {
-    if (event.target.closest("button")) return;
-    openProductModal(productCard);
-  });
-
-  productCard.addEventListener("keydown", (event) => {
-    if (event.target !== productCard || !["Enter", " "].includes(event.key)) return;
-    event.preventDefault();
-    openProductModal(productCard);
-  });
-});
-
-modalSizeButtons.forEach((button) => {
-  button.addEventListener("click", () => {
-    selectedProductSize = button.textContent.trim();
-
-    modalSizeButtons.forEach((sizeButton) => {
-      const isSelected = sizeButton === button;
-      sizeButton.classList.toggle("is-selected", isSelected);
-      sizeButton.setAttribute("aria-pressed", String(isSelected));
-    });
-  });
-});
-
-document.getElementById("modal-quantity-down").addEventListener("click", () => {
-  const quantity = Math.max(1, Number(modalQuantity.textContent) - 1);
-  modalQuantity.value = String(quantity);
-  modalQuantity.textContent = String(quantity);
-});
-
-document.getElementById("modal-quantity-up").addEventListener("click", () => {
-  const quantity = Number(modalQuantity.textContent) + 1;
-  modalQuantity.value = String(quantity);
-  modalQuantity.textContent = String(quantity);
-});
-
-modalAddButton.addEventListener("click", () => {
-  if (!selectedProductCard) return;
-
-  const addToCartButton = selectedProductCard.querySelector(".add-cart");
-  addToCartButton.dataset.quantity = modalQuantity.textContent;
-  addToCartButton.dataset.size = selectedProductSize;
-  addToCartButton.click();
-  delete addToCartButton.dataset.quantity;
-  delete addToCartButton.dataset.size;
-  closeProductModal();
-});
-
-modalCloseButton.addEventListener("click", closeProductModal);
-productModal.querySelector("[data-close-modal]").addEventListener("click", closeProductModal);
-
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !productModal.hidden) {
-    closeProductModal();
-  }
-});

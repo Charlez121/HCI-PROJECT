@@ -49,6 +49,13 @@
       <form class="checkout-form" id="checkout-form">
         <h2>Delivery details</h2>
 
+        <fieldset class="saved-addresses" id="saved-addresses" hidden>
+          <legend>Saved addresses</legend>
+          <div id="saved-address-list"></div>
+          <button type="button" class="checkout-link" id="new-address">+ Use a new address</button>
+        </fieldset>
+        <p class="field-hint">Tap barangay, city, province or postal code to see suggestions.</p>
+
         <div class="field-row">
           <div class="field">
             <label for="ship-name">Full name</label>
@@ -95,6 +102,11 @@
           <textarea id="ship-notes" rows="2" placeholder="Landmark, gate color, best time to deliver..."></textarea>
         </div>
 
+        <div class="address-save">
+          <label><input type="checkbox" id="save-address" checked> Save this address to my account</label>
+          <button type="button" class="checkout-link" id="update-address" hidden>Update saved address</button>
+        </div>
+
         <h2>Payment method</h2>
 
         <div class="pay-options">
@@ -118,7 +130,8 @@
         <div class="field" id="gcash-box" hidden>
           <label for="gcash-reference">GCash reference number</label>
           <input type="text" id="gcash-reference" inputmode="numeric"
-            placeholder="Reference no. from your GCash receipt">
+            placeholder="Reference no. from your GCash receipt" pattern="[0-9 ]{8,20}"
+            title="Enter the 8 to 20 digit reference number">
         </div>
 
         <button type="submit" class="account-btn" id="place-order">Place order</button>
@@ -128,6 +141,8 @@
       <aside class="checkout-summary" aria-label="Order summary">
         <h2>Order summary</h2>
         <div id="summary-items"></div>
+        <div class="summary-row"><span>Subtotal</span><span id="summary-subtotal"></span></div>
+        <div class="summary-row"><span>Delivery fee</span><span id="summary-fee"></span></div>
         <div class="summary-total">
           <span>Total</span>
           <strong id="summary-total">₱ 0.00</strong>
@@ -143,6 +158,8 @@
   <script src="../js/cart.js"></script>
   <script src="../js/header-nav.js"></script>
   <script src="../js/site-extras.js"></script>
+  <script src="../js/autocomplete.js"></script>
+  <script src="../js/addresses.js"></script>
   <script src="../js/checkout.js"></script>
 </body>
 

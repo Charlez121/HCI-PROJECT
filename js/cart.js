@@ -1,11 +1,69 @@
 // Read and save the cart in this browser.
+// A cart line is one product + size. Lines saved with the old color option are combined.
 function getCart() {
-  return JSON.parse(localStorage.getItem("cart")) || [];
+  const lines = [];
+  (JSON.parse(localStorage.getItem("cart")) || []).forEach(({ color, ...item }) => {
+    item.size = item.size || "";
+    const twin = lines.find((line) => line.id === item.id && line.size === item.size);
+    if (twin) twin.qty += item.qty;
+    else lines.push(item);
+  });
+  return lines;
 }
 
 function saveCart(cartItems) {
   localStorage.setItem("cart", JSON.stringify(cartItems));
   updateCartCount();
+}
+
+// How many of one size are in the cart, optionally ignoring one line.
+function quantityInCart(cartItems, productId, size, skipIndex = -1) {
+  return cartItems.reduce((total, item, index) =>
+    total + (index !== skipIndex && item.id === productId && item.size === size ? item.qty : 0), 0);
+}
+
+function stockForSize(productId, size) {
+  const product = getProducts().find((item) => item.id === productId);
+  return product && !product.archived ? product.sizeStock[size] || 0 : 0;
+}
+
+// The one way anything gets into the cart. Same product and size share a line.
+function addToCart({ id, name, size, qty }) {
+  const product = getProducts().find((item) => item.id === id);
+  if (!product || product.archived) return { ok: false, message: "This item is no longer available." };
+  if (!getProductSizes(id).includes(size)) return { ok: false, message: "Please choose a size." };
+  if (!Number.isInteger(qty) || qty < 1) return { ok: false, message: "Please choose a quantity." };
+
+  const cartItems = getCart();
+  const free = stockForSize(id, size) - quantityInCart(cartItems, id, size);
+  if (qty > free) {
+    return {
+      ok: false,
+      message: free > 0 ? `Only ${free} more available in size ${size}.` : `All available size ${size} stock is already in your cart.`
+    };
+  }
+
+  const existing = cartItems.find((item) => item.id === id && item.size === size);
+  if (existing) existing.qty += qty;
+  else cartItems.push({ id, name, price: product.price, image: getProductImage(id), size, qty });
+  saveCart(cartItems);
+  return { ok: true };
+}
+
+// What is wrong with a line, or "" when it can be ordered.
+function cartLineProblem(cartItems, index) {
+  const item = cartItems[index];
+  const product = getProducts().find((saved) => saved.id === item.id);
+  if (!product || product.archived) return "No longer available. Please remove it.";
+  if (!item.size) return "Choose a size.";
+  const stock = stockForSize(item.id, item.size);
+  if (stock === 0) return `Size ${item.size} is sold out. Choose another size.`;
+  if (quantityInCart(cartItems, item.id, item.size) > stock) return `Only ${stock} left in size ${item.size}. Lower the quantity.`;
+  return "";
+}
+
+function cartSubtotal(cartItems) {
+  return cartItems.reduce((total, item) => total + item.price * item.qty, 0);
 }
 
 
@@ -30,51 +88,6 @@ function updateCartCount() {
 }
 
 updateCartCount();
-
-
-// ---------- Add products to the cart ----------
-const productCards = Array.from(document.querySelectorAll(".product"));
-
-document.querySelectorAll(".add-cart").forEach((button) => {
-  button.addEventListener("click", () => {
-    const productCard = button.closest(".product");
-    const productImage = productCard.querySelector(".product-image img");
-    const product = {
-      id: Number(productCard.dataset.productId ?? productCards.indexOf(productCard)),
-      name: productCard.querySelector(".product-name").textContent,
-      price: Number(
-        productCard.querySelector(".product-price").textContent.replace(/[^0-9.]/g, "")
-      ),
-      image: productImage ? productImage.src : "",
-      size: button.dataset.size || "",
-      qty: Number(button.dataset.quantity) || 1
-    };
-
-    const savedProduct = getProducts().find((item) => item.id === product.id);
-    const alreadyInCart = getCart()
-      .filter((item) => item.id === product.id)
-      .reduce((total, item) => total + item.qty, 0);
-    if (savedProduct && alreadyInCart + product.qty > savedProduct.stock) {
-      showToast(savedProduct.stock === 0 ? "Sorry, this item is sold out" : `Only ${savedProduct.stock} left`);
-      return;
-    }
-
-    const cartItems = getCart();
-    const existingItem = cartItems.find(
-      (item) => item.id === product.id && (item.size || "") === product.size
-    );
-
-    if (existingItem) {
-      existingItem.qty += product.qty;
-    } else {
-      cartItems.push(product);
-    }
-
-    saveCart(cartItems);
-    showToast("Added to cart");
-    flyToCart(productImage);
-  });
-});
 
 
 // ---------- Fly-to-cart animation ----------
@@ -137,7 +150,7 @@ function showToast(message, action) {
   if (action === undefined) {
     action = {
       label: "View cart",
-      href: window.location.pathname.includes("/pages/") ? "cart.html" : "pages/cart.html"
+      href: SITE_ROOT ? "cart.html" : "pages/cart.html"
     };
   }
 
@@ -181,145 +194,202 @@ function createElement(tagName, className = "", text = "") {
   return element;
 }
 
-function getCartImageUrl(imagePath) {
-  return new URL(imagePath, new URL("../", document.baseURI)).href;
+// A typed quantity: digits only, so no decimals, minus signs or letters (typed or pasted).
+function makeIntegerInput(input) {
+  input.type = "text";
+  input.inputMode = "numeric";
+  input.autocomplete = "off";
+  input.maxLength = 3;
+  input.addEventListener("beforeinput", (event) => {
+    const text = event.data ?? event.dataTransfer?.getData("text/plain");
+    if (text && !/^[0-9]+$/.test(text)) event.preventDefault();
+  });
+  input.addEventListener("focus", () => input.select());
 }
 
-function createCartButton(label, rowIndex, quantityChange) {
-  const button = createElement("button", "", label);
-  button.dataset.index = rowIndex;
-
-  if (quantityChange) {
-    button.dataset.change = quantityChange;
-  }
-
-  return button;
+function createSelect(labelText, values, selected, isDisabled, describe) {
+  const label = createElement("label", "line-field");
+  const select = document.createElement("select");
+  if (!values.includes(selected)) select.add(new Option("Choose", "", true, true));
+  values.forEach((value) => {
+    const option = new Option(describe ? describe(value) : value, value, false, value === selected);
+    option.disabled = isDisabled ? isDisabled(value) : false;
+    select.add(option);
+  });
+  label.append(createElement("span", "", labelText), select);
+  return label;
 }
 
-function renderCart() {
+// Editable cart lines, used by both the cart page and the checkout summary.
+function renderCartLines(container, onChange) {
   const cartItems = getCart();
-  cartList.replaceChildren();
+  container.replaceChildren();
 
-  if (cartItems.length === 0) {
-    const emptyMessage = createElement("p", "cart-empty", "Your cart is empty. ");
-    const shopLink = createElement("a", "empty-cta", "Browse new arrivals →");
-    shopLink.href = "../HCIPROJECT.html#newarrivals";
-    emptyMessage.append(shopLink);
-    cartList.append(emptyMessage);
-    cartTotal.textContent = "₱ 0.00";
-    return;
-  }
+  const commit = (items, focusKey) => {
+    saveCart(items);
+    renderCartLines(container, onChange);
+    if (focusKey) container.querySelector(`[data-focus="${focusKey}"]`)?.focus();
+    onChange?.();
+  };
 
-  cartItems.forEach((item, rowIndex) => {
+  cartItems.forEach((item, index) => {
     const row = createElement("div", "cart-item");
     const imageContainer = createElement("div", "cart-image");
-
     if (item.image) {
       const image = document.createElement("img");
-      image.src = getCartImageUrl(item.image);
+      image.src = imageUrl(item.image);
       image.alt = "";
       imageContainer.append(image);
     }
 
-    const productDetails = createElement("div", "cart-info");
-    productDetails.append(
+    // Changing the size to match another line merges the two lines.
+    const changeSize = (value) => {
+      const items = getCart();
+      const line = { ...items[index], size: value };
+      const free = stockForSize(line.id, line.size) - quantityInCart(items, line.id, line.size, index);
+      if (line.size && free < 1) {
+        showToast(`No more size ${line.size} available`, null);
+        renderCartLines(container, onChange);
+        return;
+      }
+      if (line.size && line.qty > free) {
+        line.qty = free;
+        showToast(`Quantity lowered to ${free} (available stock)`, null);
+      }
+      items[index] = line;
+      const twin = items.findIndex((other, otherIndex) => otherIndex !== index &&
+        other.id === line.id && other.size === line.size);
+      let position = index;
+      if (twin !== -1) {
+        items[twin].qty += line.qty;
+        items.splice(index, 1);
+        position = twin > index ? twin - 1 : twin;
+        showToast("Combined with the same item already in your cart", null);
+      }
+      commit(items, `size-${position}`);
+    };
+
+    const sizeField = createSelect("Size", getProductSizes(item.id), item.size,
+      (size) => size !== item.size && stockForSize(item.id, size) - quantityInCart(cartItems, item.id, size, index) < 1,
+      (size) => (stockForSize(item.id, size) ? size : `${size} (sold out)`));
+    const select = sizeField.querySelector("select");
+    select.dataset.focus = `size-${index}`;
+    select.setAttribute("aria-label", `Size for ${item.name}`);
+    select.addEventListener("change", () => changeSize(select.value));
+    const options = createElement("div", "line-options");
+    options.append(sizeField);
+
+    const details = createElement("div", "cart-info");
+    details.append(
       createElement("p", "cart-name", item.name),
-      createElement("p", "cart-price", `₱ ${item.price.toFixed(2)}`)
+      createElement("p", "cart-price", `${peso(item.price)} each`),
+      options
     );
-    if (item.size) {
-      productDetails.append(createElement("p", "cart-size", `Size: ${item.size}`));
-    }
+    const problem = cartLineProblem(cartItems, index);
+    if (problem) details.append(createElement("p", "line-problem", problem));
 
     const quantityControls = createElement("div", "cart-qty");
-    const decreaseButton = createCartButton("−", rowIndex, -1);
-    const increaseButton = createCartButton("+", rowIndex, 1);
-    decreaseButton.setAttribute("aria-label", `One less ${item.name}`);
-    increaseButton.setAttribute("aria-label", `One more ${item.name}`);
-    quantityControls.append(
-      decreaseButton,
-      createElement("span", "", item.qty),
-      increaseButton
-    );
+    const decrease = createElement("button", "", "−");
+    const increase = createElement("button", "", "+");
+    decrease.type = increase.type = "button";
+    decrease.dataset.focus = `down-${index}`;
+    increase.dataset.focus = `up-${index}`;
+    decrease.setAttribute("aria-label", `One less ${item.name}`);
+    increase.setAttribute("aria-label", `One more ${item.name}`);
+    decrease.disabled = item.qty <= 1;
+    increase.disabled = !item.size ||
+      quantityInCart(cartItems, item.id, item.size) >= stockForSize(item.id, item.size);
+    const step = (change, focusKey) => {
+      const items = getCart();
+      items[index].qty += change;
+      commit(items, focusKey);
+    };
+    decrease.addEventListener("click", () => step(-1, `down-${index}`));
+    increase.addEventListener("click", () => step(1, `up-${index}`));
+    const quantity = createElement("input", "qty-input");
+    makeIntegerInput(quantity);
+    quantity.value = item.qty;
+    quantity.dataset.focus = `qty-${index}`;
+    quantity.setAttribute("aria-label", `Quantity of ${item.name}`);
+    const applyQuantity = () => {
+      const items = getCart();
+      const line = items[index];
+      const max = line.size ? stockForSize(line.id, line.size) - quantityInCart(items, line.id, line.size, index) : 0;
+      let wanted = Math.max(1, Number(quantity.value) || line.qty);
+      if (max > 0 && wanted > max) {
+        wanted = max;
+        showToast(`Only ${max} available in size ${line.size}`, null);
+      } else if (max <= 0) {
+        wanted = line.qty;
+      }
+      quantity.value = wanted;
+      if (wanted === line.qty) return;
+      line.qty = wanted;
+      // Redraw after focus has moved on, then put it back where the visitor went.
+      setTimeout(() => commit(items, document.activeElement?.dataset.focus));
+    };
+    quantity.addEventListener("change", applyQuantity);
+    quantity.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      applyQuantity();
+    });
+    quantityControls.append(decrease, quantity, increase);
 
-    const removeButton = createCartButton("Remove", rowIndex);
-    removeButton.className = "cart-remove";
+    const removeButton = createElement("button", "cart-remove", "Remove");
+    removeButton.type = "button";
     removeButton.setAttribute("aria-label", `Remove ${item.name} from cart`);
+    removeButton.addEventListener("click", () => {
+      const items = getCart();
+      const [removed] = items.splice(index, 1);
+      commit(items);
+      showToast(`Removed ${removed.name}`, {
+        label: "Undo",
+        onClick: () => {
+          const current = getCart();
+          current.splice(Math.min(index, current.length), 0, removed);
+          commit(current);
+          showToast("Item restored", null);
+        }
+      });
+    });
 
-    row.append(imageContainer, productDetails, quantityControls, removeButton);
-    cartList.append(row);
+    const actions = createElement("div", "line-actions");
+    actions.append(quantityControls, createElement("strong", "line-total", peso(item.price * item.qty)), removeButton);
+    row.append(imageContainer, details, actions);
+    container.append(row);
   });
+}
 
-  const totalPrice = cartItems.reduce(
-    (total, item) => total + item.price * item.qty,
-    0
-  );
-  cartTotal.textContent = `₱ ${totalPrice.toFixed(2)}`;
+function renderCart() {
+  renderCartLines(cartList, renderCart);
+  const cartItems = getCart();
+  cartMessage.textContent = "";
+  cartTotal.textContent = peso(cartSubtotal(cartItems));
+  if (cartItems.length) return;
+
+  const emptyMessage = createElement("p", "cart-empty", "Your cart is empty. ");
+  const shopLink = createElement("a", "empty-cta", "Browse new arrivals →");
+  shopLink.href = "../HCIPROJECT.html#newarrivals";
+  emptyMessage.append(shopLink);
+  cartList.replaceChildren(emptyMessage);
 }
 
 if (cartList) {
   renderCart();
 
-  // Handle quantity changes and remove buttons from the same click listener.
-  cartList.addEventListener("click", (event) => {
-    const button = event.target.closest("button");
-    if (!button) return;
-
-    // Each button knows its row, so two sizes of the same item stay separate.
-    const rowIndex = Number(button.dataset.index);
+  // Continue to checkout after checking the lines and requiring the visitor to log in.
+  document.getElementById("checkout").addEventListener("click", () => {
     const cartItems = getCart();
-    const item = cartItems[rowIndex];
-    if (!item) return;
-
-    if (button.dataset.change) {
-      const product = getProducts().find((saved) => saved.id === item.id);
-      const inCart = cartItems
-        .filter((cartItem) => cartItem.id === item.id)
-        .reduce((total, cartItem) => total + cartItem.qty, 0);
-      if (Number(button.dataset.change) > 0 && product && inCart >= product.stock) {
-        showToast(`Only ${product.stock} left`, null);
-        return;
-      }
-      item.qty += Number(button.dataset.change);
-    }
-
-    cartMessage.textContent = "";
-
-    if (!button.dataset.change || item.qty <= 0) {
-      // Removing a row can be undone for a few seconds
-      cartItems.splice(rowIndex, 1);
-      saveCart(cartItems);
-      renderCart();
-      item.qty = Math.max(item.qty, 1);
-      showToast(`Removed ${item.name}`, {
-        label: "Undo",
-        onClick: () => {
-          const currentItems = getCart();
-          currentItems.splice(Math.min(rowIndex, currentItems.length), 0, item);
-          saveCart(currentItems);
-          renderCart();
-          showToast("Item restored", null);
-        }
-      });
-      return;
-    }
-
-    saveCart(cartItems);
-    renderCart();
-  });
-
-  // Continue to checkout after requiring the visitor to log in.
-  const checkoutButton = document.getElementById("checkout");
-  checkoutButton.addEventListener("click", () => {
-    if (getCart().length === 0) {
+    if (cartItems.length === 0) {
       cartMessage.textContent = "Your cart is empty.";
       return;
     }
-
-    if (!localStorage.getItem("currentUser")) {
-      window.location.href = "account.html?next=checkout.html";
+    if (cartItems.some((item, index) => cartLineProblem(cartItems, index))) {
+      cartMessage.textContent = "Please fix the highlighted items before checking out.";
       return;
     }
 
-    window.location.href = "checkout.html";
+    window.location.href = localStorage.getItem("currentUser") ? "checkout.html" : "account.html?next=checkout.html";
   });
 }

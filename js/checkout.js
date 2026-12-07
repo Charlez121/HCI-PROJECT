@@ -25,49 +25,88 @@ const fields = {
   notes: document.getElementById("ship-notes")
 };
 
-function getSavedAddress() {
-  const allAddresses = JSON.parse(localStorage.getItem("addresses")) || {};
-  return allAddresses[checkoutEmail] || null;
+const savedBox = document.getElementById("saved-addresses");
+const savedList = document.getElementById("saved-address-list");
+const saveAddressBox = document.getElementById("save-address");
+const updateAddressButton = document.getElementById("update-address");
+const placeOrderButton = document.getElementById("place-order");
+let selectedAddressId = null;
+
+function readShipping() {
+  return Object.fromEntries(Object.entries(fields).map(([key, input]) => [key, input.value.trim()]));
 }
 
-function saveAddress(address) {
-  const allAddresses = JSON.parse(localStorage.getItem("addresses")) || {};
-  allAddresses[checkoutEmail] = address;
-  localStorage.setItem("addresses", JSON.stringify(allAddresses));
+// Fill the form from a saved address, or from the account for a new one.
+function fillForm(address) {
+  const account = getCurrentAccount();
+  const values = address || {
+    fullName: [account?.firstName, account?.lastName].filter(Boolean).join(" "),
+    phone: account?.phone || ""
+  };
+  Object.entries(fields).forEach(([key, input]) => {
+    input.value = values[key] || "";
+    input.setCustomValidity("");
+  });
+  selectedAddressId = address?.id || null;
+  updateAddressButton.hidden = !address;
 }
 
-function prefillForm() {
-  const savedAddress = getSavedAddress() || {};
-  const account = (JSON.parse(localStorage.getItem("users")) || [])
-    .find((user) => user.email === checkoutEmail);
-  const accountName = [account?.firstName, account?.lastName].filter(Boolean).join(" ");
+function renderSavedAddresses() {
+  const addresses = getAddresses(checkoutEmail);
+  savedBox.hidden = addresses.length === 0;
+  renderAddressList(savedList, addresses, {
+    selectedId: selectedAddressId,
+    onSelect: (address) => {
+      fillForm(address);
+      renderSavedAddresses();
+    },
+    onEdit: (address) => {
+      fillForm(address);
+      renderSavedAddresses();
+      fields.fullName.focus();
+      showToast("Edit the fields, then press “Update saved address”", null);
+    },
+    onDelete: (address) => {
+      deleteAddress(checkoutEmail, address.id);
+      if (selectedAddressId === address.id) {
+        selectedAddressId = null;
+        updateAddressButton.hidden = true;
+      }
+      renderSavedAddresses();
+      showToast("Address deleted", null);
+    }
+  });
+}
 
-  fields.fullName.value = savedAddress.fullName || accountName;
-  fields.phone.value = savedAddress.phone || account?.phone || "";
-  fields.address.value = savedAddress.address || "";
-  fields.barangay.value = savedAddress.barangay || "";
-  fields.city.value = savedAddress.city || "";
-  fields.province.value = savedAddress.province || "";
-  fields.postalCode.value = savedAddress.postalCode || "";
-  fields.notes.value = savedAddress.notes || "";
+document.getElementById("new-address").addEventListener("click", () => {
+  fillForm(null);
+  renderSavedAddresses();
+  fields.fullName.focus();
+});
+
+updateAddressButton.addEventListener("click", () => {
+  if (!validateAddressFields(fields)) return;
+  saveAddress(checkoutEmail, readShipping(), selectedAddressId);
+  renderSavedAddresses();
+  showToast("Saved address updated", null);
+});
+
+function renderTotals() {
+  const cartItems = getCart();
+  const subtotal = cartSubtotal(cartItems);
+  checkoutLayout.hidden = cartItems.length === 0;
+  checkoutEmpty.hidden = cartItems.length > 0;
+  document.getElementById("summary-subtotal").textContent = peso(subtotal);
+  document.getElementById("summary-fee").textContent = DELIVERY_FEE ? peso(DELIVERY_FEE) : "Free";
+  summaryTotal.textContent = peso(subtotal + DELIVERY_FEE);
 }
 
 function renderSummary() {
-  const cartItems = getCart();
-  summaryItems.replaceChildren();
-
-  cartItems.forEach((item) => {
-    const sizeText = item.size ? ` (${item.size})` : "";
-    const row = createElement("div", "summary-item");
-    row.append(
-      createElement("span", "", `${item.name}${sizeText} × ${item.qty}`),
-      createElement("span", "", `₱ ${(item.price * item.qty).toFixed(2)}`)
-    );
-    summaryItems.append(row);
+  renderCartLines(summaryItems, () => {
+    checkoutMessage.textContent = "";
+    renderTotals();
   });
-
-  const total = cartItems.reduce((sum, item) => sum + item.price * item.qty, 0);
-  summaryTotal.textContent = `₱ ${total.toFixed(2)}`;
+  renderTotals();
 }
 
 const paymentRadios = document.querySelectorAll('input[name="payment"]');
@@ -98,25 +137,19 @@ checkoutForm.addEventListener("submit", (event) => {
     return;
   }
 
-  const products = getProducts();
-  for (const item of cartItems) {
-    const product = products.find((savedProduct) => savedProduct.id === item.id);
-    if (product && item.qty > product.stock) {
-      checkoutMessage.textContent = `Sorry, only ${product.stock} left of ${product.name}. Please edit your cart.`;
-      return;
-    }
+  if (!validateAddressFields(fields)) return;
+
+  const problemIndex = cartItems.findIndex((item, index) => cartLineProblem(cartItems, index));
+  if (problemIndex !== -1) {
+    renderSummary();
+    checkoutMessage.textContent = `${cartItems[problemIndex].name}: ${cartLineProblem(cartItems, problemIndex)}`;
+    return;
   }
 
-  const shipping = {
-    fullName: fields.fullName.value.trim(),
-    phone: fields.phone.value.trim(),
-    address: fields.address.value.trim(),
-    barangay: fields.barangay.value.trim(),
-    city: fields.city.value.trim(),
-    province: fields.province.value.trim(),
-    postalCode: fields.postalCode.value.trim(),
-    notes: fields.notes.value.trim()
-  };
+  placeOrderButton.disabled = true;
+  placeOrderButton.textContent = "Placing order…";
+  const products = getProducts();
+  const shipping = readShipping();
   const paymentMethod = getSelectedPayment();
   const existingOrderIds = new Set(getOrders().map((savedOrder) => String(savedOrder.id)));
   let orderId;
@@ -142,19 +175,31 @@ checkoutForm.addEventListener("submit", (event) => {
       qty: item.qty,
       size: item.size
     })),
-    total: cartItems.reduce((sum, item) => sum + item.price * item.qty, 0),
+    subtotal: cartSubtotal(cartItems),
+    deliveryFee: DELIVERY_FEE,
+    total: cartSubtotal(cartItems) + DELIVERY_FEE,
     status: "Pending"
   };
 
-  saveOrders([...getOrders(), order]);
+  try {
+    saveOrders([...getOrders(), order]);
+  } catch (error) {
+    console.error("Could not save the order.", error);
+    checkoutMessage.textContent = "We couldn't save your order in this browser. Please try again.";
+    placeOrderButton.disabled = false;
+    placeOrderButton.textContent = "Place order";
+    return;
+  }
 
   cartItems.forEach((item) => {
     const product = products.find((savedProduct) => savedProduct.id === item.id);
-    if (product) product.stock = Math.max(0, product.stock - item.qty);
+    if (!product) return;
+    product.sizeStock[item.size] -= item.qty;
+    product.stock -= item.qty;
   });
   saveProducts(products);
 
-  saveAddress(shipping);
+  if (saveAddressBox.checked) saveAddress(checkoutEmail, shipping);
   saveCart([]);
 
   showReceipt(order);
@@ -173,10 +218,10 @@ function showReceipt(order) {
 
   const paymentText = order.payment.method === "GCash"
     ? `GCash (reference no. ${order.payment.reference}). We will confirm your payment.`
-    : `Cash on Delivery. Please prepare ₱ ${order.total.toFixed(2)} when your order arrives.`;
+    : `Cash on Delivery. Please prepare ${peso(order.total)} when your order arrives.`;
 
   const itemsText = order.items
-    .map((item) => `${item.name}${item.size ? " (" + item.size + ")" : ""} × ${item.qty}`)
+    .map((item) => `${describeOrderItem(item)} — ${peso(item.price * item.qty)}`)
     .join("\n");
 
   checkoutLayout.hidden = true;
@@ -189,7 +234,9 @@ function showReceipt(order) {
   addDetail("Deliver to", addressText);
   addDetail("Payment", paymentText);
   addDetail("Items", itemsText);
-  addDetail("Total", `₱ ${order.total.toFixed(2)}`);
+  addDetail("Subtotal", peso(order.subtotal));
+  addDetail("Delivery fee", order.deliveryFee ? peso(order.deliveryFee) : "Free");
+  addDetail("Total", peso(order.total));
 
   const shopLink = createElement("a", "checkout-link checkout-link-main", "Continue shopping");
   shopLink.href = "../HCIPROJECT.html#newarrivals";
@@ -208,11 +255,15 @@ function showReceipt(order) {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
+attachAddressSuggestions(fields, () => getAddresses(checkoutEmail));
+
 if (getCart().length === 0) {
   checkoutLayout.hidden = true;
   checkoutEmpty.hidden = false;
 } else {
-  prefillForm();
+  // The most recently used address is filled in first.
+  fillForm(getAddresses(checkoutEmail)[0] || null);
+  renderSavedAddresses();
   renderSummary();
   updatePaymentOption();
 }

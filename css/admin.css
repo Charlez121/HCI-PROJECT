@@ -1,7 +1,7 @@
 /* URBN - admin page only; style.css still provides the shared font and colors. */
 
 .admin-page {
-  background: #f6f6f6;
+  background: #faf6ec;
 }
 
 .admin-page [hidden] {
@@ -385,3 +385,36 @@
     padding: 24px 20px 60px;
   }
 }
+
+.size-stock { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; }
+.size-stock .stock-input { width: 54px; }
+
+.admin-product { display: flex; align-items: center; gap: 10px; }
+.admin-product + .admin-product { margin-top: 8px; }
+.admin-thumb { flex-shrink: 0; width: 44px; height: 44px; border-radius: 6px; background: #f1e9d6; object-fit: contain; }
+
+/* Size boxes wrap so Save and Archive stay visible */
+#stock-body .admin-actions { flex-wrap: wrap; width: 320px; }
+
+/* ---------- Sign-in card ---------- */
+.admin-login { background: linear-gradient(135deg, #111111 0 45%, #faf6ec 45%); }
+.admin-login-box { max-width: 400px; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.28); }
+.admin-login-brand { margin-bottom: 20px; font-size: 32px; font-weight: 800; letter-spacing: 0.18em; }
+.admin-login-box h1 { margin-bottom: 6px; font-size: 22px; }
+.admin-login-lead { margin-bottom: 24px; color: var(--color-muted); font-size: 14px; line-height: 1.5; }
+.admin-password { position: relative; }
+.admin-password input { padding-right: 72px; }
+.admin-password button {
+  position: absolute;
+  top: 13px;
+  right: 8px;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 6px;
+  background: #f1e9d6;
+  font: 600 12px var(--font-main);
+  cursor: pointer;
+}
+.admin-login-note { color: var(--color-muted); font-size: 12px; }
+.admin-login-back { display: inline-block; margin-top: 14px; font-size: 13px; font-weight: 600; }

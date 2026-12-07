@@ -30,7 +30,9 @@
 
     <div class="header-actions">
       <form class="search" role="search" action="../HCIPROJECT.html" method="get">
-        <img src="../assets/icons/search.svg" alt="" class="icon search-icon">
+        <button class="search-submit" type="submit" aria-label="Search">
+          <img src="../assets/icons/search.svg" alt="" class="icon search-icon">
+        </button>
         <input type="search" name="q" class="search-input" placeholder="Search..." aria-label="Search products">
         <ul class="suggestions" hidden></ul>
       </form>
@@ -59,8 +61,9 @@
       <input type="email" id="login-email" placeholder="name@email.com" required>
 
       <label for="login-password">Password</label>
-      <input type="password" id="login-password" placeholder="Enter your password" required>
+      <input type="password" id="login-password" placeholder="Enter your password" autocomplete="current-password" required>
 
+      <p class="form-error" id="login-error" role="alert"></p>
       <button type="submit" class="account-btn">Log in</button>
 
       <p class="account-switch">
@@ -91,8 +94,16 @@
         title="Enter an 11-digit number starting with 09" required>
 
       <label for="signup-password">Password</label>
-      <input type="password" id="signup-password" placeholder="Create a password" minlength="6" required>
+      <input type="password" id="signup-password" placeholder="Create a password" autocomplete="new-password"
+        aria-describedby="password-rules" required>
+      <ul class="password-rules" id="password-rules" aria-label="Password requirements">
+        <li data-rule="length">At least 8 characters</li>
+        <li data-rule="upper">One uppercase letter (A–Z)</li>
+        <li data-rule="lower">One lowercase letter (a–z)</li>
+        <li data-rule="number">One number (0–9)</li>
+      </ul>
 
+      <p class="form-error" id="signup-error" role="alert"></p>
       <button type="submit" class="account-btn">Create account</button>
 
       <p class="account-switch">
@@ -163,6 +174,18 @@
         </section>
       </div>
 
+      <section class="account-card addresses-card" aria-labelledby="addresses-title">
+        <div class="account-card-heading">
+          <div>
+            <p class="account-eyebrow">FOR FASTER CHECKOUT</p>
+            <h2 id="addresses-title">Saved addresses</h2>
+          </div>
+          <button type="button" class="account-outline-btn" id="add-address">Add address</button>
+        </div>
+        <div id="address-list"></div>
+        <form class="address-editor" id="address-editor" hidden></form>
+      </section>
+
       <div class="account-logout-row">
         <span>Shopping with URBN is better with you.</span>
         <button type="button" class="account-text-link" id="logout">Log out</button>
@@ -176,6 +199,8 @@
   <script src="../js/search.js"></script>
   <script src="../js/header-nav.js"></script>
   <script src="../js/site-extras.js"></script>
+  <script src="../js/autocomplete.js"></script>
+  <script src="../js/addresses.js"></script>
   <script src="../js/account.js"></script>
 </body>
 

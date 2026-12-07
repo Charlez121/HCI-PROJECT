@@ -1,124 +1,146 @@
-const searchForm = document.querySelector(".search");
-const searchInput = document.querySelector(".search-input");
-const suggestionList = document.querySelector(".suggestions");
-const searchableProducts = document.querySelectorAll(".product");
-const searchStatus = document.querySelector(".search-status");
+// Search box with suggestions. Enter or the search button opens the results page.
+// Load after store.js (and product-modal.js where suggestions should open the pop-up).
+const SEARCH_WORDS = {
+  tops: "top tee tees shirt shirts t-shirt tshirt",
+  bottoms: "bottom pants pant trousers jeans",
+  outerwear: "jacket jackets coat outer"
+};
+// Names used on the home page cards, so searching them also works.
+const SEARCH_ALIASES = { 0: "stay gold", 1: "urban graffiti crop", 2: "acid wash graphic top" };
 
-if (searchForm && searchInput && suggestionList) {
-  function filterProducts(text) {
-    const search = text.trim().toLowerCase();
-    const matchedProducts = [];
+// Every word typed must appear somewhere in the product's name or type.
+function searchCatalog(query) {
+  const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
 
-    searchableProducts.forEach((card) => {
-      const productName = card.querySelector(".product-name");
-      const productImage = card.querySelector(".product-image img");
-      const info = [
-        productName?.textContent || "",
-        card.dataset.category || "",
-        card.dataset.tags || "",
-        productImage?.alt || ""
-      ].join(" ").toLowerCase();
+  return getProducts().filter((product) => {
+    if (product.archived) return false;
+    const text = [
+      product.name, product.category, SEARCH_WORDS[product.category], SEARCH_ALIASES[product.id]
+    ].join(" ").toLowerCase();
+    return words.every((word) => text.includes(word));
+  });
+}
 
-      const isMatch = !search || info.includes(search);
-      card.hidden = !isMatch;
-      if (isMatch) matchedProducts.push(card);
-    });
+(() => {
+  const form = document.querySelector(".search");
+  const input = form?.querySelector(".search-input");
+  if (!input) return;
 
-    if (searchStatus) {
-      searchStatus.hidden = !search;
-      searchStatus.textContent = !search
-        ? ""
-        : matchedProducts.length
-          ? `${matchedProducts.length} ${matchedProducts.length === 1 ? "product" : "products"} found for "${text.trim()}".`
-          : `No products found for "${text.trim()}".`;
-    }
+  let list = form.querySelector(".suggestions");
+  if (!list) {
+    list = document.createElement("ul");
+    list.className = "suggestions";
+    form.append(list);
+  }
+  list.hidden = true;
+  list.id = "search-suggestions";
+  list.setAttribute("role", "listbox");
+  input.setAttribute("role", "combobox");
+  input.setAttribute("aria-controls", list.id);
+  input.setAttribute("aria-expanded", "false");
+  input.setAttribute("autocomplete", "off");
 
-    return matchedProducts;
+  let activeIndex = -1;
+  const resultsUrl = (query) => `${SITE_ROOT}category.html?q=${encodeURIComponent(query)}`;
+
+  function close() {
+    list.hidden = true;
+    activeIndex = -1;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
   }
 
-  function renderSearchSuggestions(products) {
-    const suggestionItems = products.slice(0, 6).map((product) => {
-      const item = document.createElement("li");
-      const button = document.createElement("button");
-      const image = product.querySelector(".product-image img");
-      const name = product.querySelector(".product-name");
-      const price = product.querySelector(".product-price");
+  function choose(product) {
+    close();
+    input.value = product.name;
+    if (typeof openProductModal === "function") openProductModal(product.id);
+    else window.location.href = resultsUrl(product.name);
+  }
 
+  function render() {
+    const query = input.value.trim();
+    close();
+    if (!query) return;
+
+    const matches = searchCatalog(query).slice(0, 6);
+    list.replaceChildren(...matches.map((product, index) => {
+      const item = document.createElement("li");
+      item.setAttribute("role", "presentation");
+      const button = document.createElement("button");
       button.type = "button";
       button.className = "suggestion-item";
-      button.dataset.productIndex = String(Array.prototype.indexOf.call(searchableProducts, product));
+      button.id = `search-option-${index}`;
+      button.setAttribute("role", "option");
+      button.tabIndex = -1;
 
-      if (image) {
-        const thumbnail = image.cloneNode();
-        thumbnail.alt = "";
-        button.append(thumbnail);
-      }
-
+      const image = document.createElement("img");
+      image.src = imageUrl(getProductImage(product.id));
+      image.alt = "";
       const details = document.createElement("span");
       details.className = "suggestion-details";
-      const productName = document.createElement("span");
-      productName.className = "suggestion-name";
-      productName.textContent = name?.textContent || "Product";
-      details.append(productName);
-
-      if (price) {
-        const productPrice = document.createElement("span");
-        productPrice.className = "suggestion-price";
-        productPrice.textContent = price.textContent;
-        details.append(productPrice);
-      }
-
-      button.append(details);
+      const name = document.createElement("span");
+      name.className = "suggestion-name";
+      name.textContent = product.name;
+      const price = document.createElement("span");
+      price.className = "suggestion-price";
+      price.textContent = peso(product.price);
+      details.append(name, price);
+      button.append(image, details);
+      button.addEventListener("click", () => choose(product));
       item.append(button);
       return item;
-    });
+    }));
 
-    suggestionList.replaceChildren(...suggestionItems);
-    suggestionList.hidden = suggestionItems.length === 0;
+    if (!matches.length) {
+      const empty = document.createElement("li");
+      empty.className = "suggestion-empty";
+      empty.textContent = `No products match "${query}".`;
+      list.append(empty);
+    }
+    list.hidden = false;
+    input.setAttribute("aria-expanded", "true");
   }
 
-  searchInput.addEventListener("input", () => {
-    const searchText = searchInput.value.trim().toLowerCase();
-    const matches = searchText ? filterProducts(searchText) : [];
-    renderSearchSuggestions(matches);
-    if (!searchText) filterProducts("");
-  });
+  input.addEventListener("input", render);
 
-  searchForm.addEventListener("submit", (event) => {
-    if (searchableProducts.length === 0) return;
-    event.preventDefault();
-    const matches = filterProducts(searchInput.value);
-    renderSearchSuggestions(matches);
-
-    if (matches.length === 1) {
-      suggestionList.hidden = true;
-      openProductModal(matches[0]);
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") close();
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      if (list.hidden) render();
+      const options = list.querySelectorAll(".suggestion-item");
+      if (!options.length) return;
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      activeIndex = activeIndex === -1 && step === -1
+        ? options.length - 1
+        : (activeIndex + step + options.length) % options.length;
+      options.forEach((option, index) => option.setAttribute("aria-selected", String(index === activeIndex)));
+      input.setAttribute("aria-activedescendant", options[activeIndex].id);
+      options[activeIndex].scrollIntoView({ block: "nearest" });
+    }
+    if (event.key === "Enter" && activeIndex >= 0 && !list.hidden) {
+      event.preventDefault();
+      list.querySelectorAll(".suggestion-item")[activeIndex].click();
     }
   });
 
-  suggestionList.addEventListener("click", (event) => {
-    const selectedButton = event.target instanceof Element
-      ? event.target.closest(".suggestion-item")
-      : null;
-    if (!selectedButton) return;
-
-    const selectedProduct = searchableProducts[Number(selectedButton.dataset.productIndex)];
-    if (!selectedProduct) return;
-
-    const productName = selectedProduct.querySelector(".product-name")?.textContent || "";
-    searchInput.value = productName;
-    filterProducts(productName);
-    suggestionList.hidden = true;
-    openProductModal(selectedProduct);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const query = input.value.trim();
+    if (!query) {
+      input.focus();
+      if (typeof showToast === "function") showToast("Type something to search for", null);
+      return;
+    }
+    window.location.href = resultsUrl(query);
   });
 
   document.addEventListener("click", (event) => {
-    if (!searchForm.contains(event.target)) {
-      suggestionList.hidden = true;
-    }
+    if (!form.contains(event.target)) close();
   });
 
-  const initialSearch = new URLSearchParams(window.location.search).get("q") || "";
-  searchInput.value = initialSearch;
-  filterProducts(initialSearch);
-}
+  // Old "?q=" links to the home page go to the results page.
+  const oldQuery = new URLSearchParams(window.location.search).get("q");
+  if (oldQuery && document.body.id === "home") window.location.replace(resultsUrl(oldQuery));
+})();

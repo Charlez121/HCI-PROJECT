@@ -1,5 +1,3 @@
-// This demo password is client-side only and is not suitable for real security.
-const ADMIN_PASSWORD = "hci2123";
 const LOW_STOCK_LIMIT = 5;
 
 const loginSection = document.getElementById("admin-login");
@@ -18,11 +16,24 @@ function createElement(tagName, className = "", text = "") {
   return element;
 }
 
-function peso(amount) {
-  return `₱ ${Number(amount).toLocaleString("en-PH", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  })}`;
+// A small photo beside the product name
+function productLabel(productId, text) {
+  const label = createElement("div", "admin-product");
+  const path = getProductImage(Number(productId));
+  if (path) {
+    const image = createElement("img", "admin-thumb");
+    image.src = imageUrl(path);
+    image.alt = "";
+    label.append(image);
+  }
+  label.append(createElement("span", "", text));
+  return label;
+}
+
+function productCell(product) {
+  const cell = createElement("td");
+  cell.append(productLabel(product.id, product.name));
+  return cell;
 }
 
 function showMessage(text) {
@@ -38,24 +49,65 @@ function openDashboard() {
   renderDashboard();
 }
 
-function logOut() {
-  sessionStorage.removeItem("adminAuthenticated");
+// ---------- Sign in (the password is checked by api/admin.js on the server) ----------
+const passwordInput = document.getElementById("admin-key");
+const passwordToggle = document.getElementById("admin-key-toggle");
+const loginButton = loginForm.querySelector(".account-btn");
+
+async function adminRequest(method, body) {
+  const response = await fetch("../api/admin", {
+    method,
+    headers: body ? { "Content-Type": "application/json" } : {},
+    body: body ? JSON.stringify(body) : undefined
+  });
+  // A plain file server has no /api, so it answers with something other than JSON.
+  const data = await response.json().catch(() => ({ error: "Admin sign-in only works on the deployed site." }));
+  return { ok: response.ok, ...data };
+}
+
+function showPassword(show) {
+  passwordInput.type = show ? "text" : "password";
+  passwordToggle.textContent = show ? "Hide" : "Show";
+  passwordToggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
+}
+
+passwordToggle.addEventListener("click", () => showPassword(passwordInput.type === "password"));
+
+async function logOut() {
+  try {
+    await adminRequest("DELETE");
+  } catch {
+    showMessage("Could not log out. Check your connection and try again.");
+    return;
+  }
   dashboard.hidden = true;
   loginSection.hidden = false;
   loginForm.reset();
+  showPassword(false);
 }
 
-loginForm.addEventListener("submit", (event) => {
+loginForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   loginError.textContent = "";
+  loginButton.disabled = true;
+  loginButton.textContent = "Checking…";
 
-  if (document.getElementById("admin-key").value !== ADMIN_PASSWORD) {
-    loginError.textContent = "Incorrect password.";
-    return;
+  try {
+    const result = await adminRequest("POST", { password: passwordInput.value });
+    if (result.signedIn) {
+      loginForm.reset();
+      showPassword(false);
+      openDashboard();
+    } else {
+      loginError.textContent = result.error || "Could not sign in.";
+      passwordInput.select();
+    }
+  } catch {
+    loginError.textContent = "Could not reach the server. Check your connection and try again.";
   }
 
-  sessionStorage.setItem("adminAuthenticated", "true");
-  openDashboard();
+  loginButton.disabled = false;
+  loginButton.textContent = "Log in";
 });
 
 document.getElementById("admin-logout").addEventListener("click", logOut);
@@ -258,11 +310,8 @@ function renderOrders(orders) {
       paymentCell.textContent = "-";
     }
 
-    const itemsCell = createElement(
-      "td",
-      "admin-wrap-cell",
-      items.map((item) => `${item.name} × ${item.qty}`).join(", ")
-    );
+    const itemsCell = createElement("td", "admin-wrap-cell");
+    itemsCell.append(...items.map((item) => productLabel(item.id, describeOrderItem(item))));
     const date = new Date(order.date);
     const dateText = Number.isNaN(date.getTime()) ? "Unknown" : date.toLocaleDateString();
     const actionCell = createElement("td");
@@ -318,23 +367,33 @@ function renderStockTable(products) {
     const statusCell = createElement("td");
     statusCell.append(createElement("span", `status ${status.css}`, status.label));
 
-    const stockInput = createElement("input", "stock-input");
-    stockInput.type = "number";
-    stockInput.min = "0";
-    stockInput.step = "1";
-    stockInput.value = product.stock;
-    stockInput.setAttribute("aria-label", `Stock for ${product.name}`);
+    const sizeInputs = getProductSizes(product.id).map((size) => {
+      const label = createElement("label", "size-stock", size);
+      const input = createElement("input", "stock-input");
+      input.type = "number";
+      input.min = "0";
+      input.step = "1";
+      input.value = product.sizeStock[size];
+      input.dataset.size = size;
+      input.setAttribute("aria-label", `Size ${size} stock for ${product.name}`);
+      label.append(input);
+      return label;
+    });
 
     const saveButton = createElement("button", "admin-btn", "Save");
-    saveButton.addEventListener("click", () => updateStock(product.id, stockInput.value));
+    saveButton.addEventListener("click", () => updateStock(product.id,
+      Object.fromEntries(sizeInputs.map((label) => {
+        const input = label.querySelector("input");
+        return [input.dataset.size, input.value === "" ? NaN : Number(input.value)];
+      }))));
     const archiveButton = createElement("button", "admin-btn admin-btn-danger", "Archive");
     archiveButton.addEventListener("click", () => archiveProduct(product));
 
     const actionsCell = createElement("td", "admin-actions");
-    actionsCell.append(stockInput, saveButton, archiveButton);
+    actionsCell.append(...sizeInputs, saveButton, archiveButton);
     const row = createElement("tr");
     row.append(
-      createElement("td", "", product.name),
+      productCell(product),
       createElement("td", "", product.category),
       createElement("td", "", peso(product.price)),
       createElement("td", "", product.stock),
@@ -363,7 +422,7 @@ function renderArchiveTable(products) {
     const archivedDate = product.archivedAt ? new Date(product.archivedAt).toLocaleDateString() : "—";
     const row = createElement("tr");
     row.append(
-      createElement("td", "", product.name),
+      productCell(product),
       createElement("td", "", product.category),
       createElement("td", "", peso(product.price)),
       createElement("td", "", archivedDate),
@@ -463,9 +522,8 @@ function markDesignSubmissionReviewed(submissionId) {
   showMessage(`"${submission.title}" marked reviewed.`);
 }
 
-function updateStock(productId, newStock) {
-  const stock = Number(newStock);
-  if (!Number.isInteger(stock) || stock < 0) {
+function updateStock(productId, sizeStock) {
+  if (Object.values(sizeStock).some((count) => !Number.isInteger(count) || count < 0)) {
     showMessage("Stock must be a whole number greater than or equal to zero.");
     return;
   }
@@ -476,6 +534,8 @@ function updateStock(productId, newStock) {
     showMessage("That product could not be found.");
     return;
   }
+  const stock = Object.values(sizeStock).reduce((sum, count) => sum + count, 0);
+  product.sizeStock = sizeStock;
   product.stock = stock;
 
   if (stock === 0) {
@@ -621,6 +681,7 @@ function resetShopData() {
 document.getElementById("load-demo").addEventListener("click", loadDemoData);
 document.getElementById("reset-shop").addEventListener("click", resetShopData);
 
-if (sessionStorage.getItem("adminAuthenticated") === "true") {
-  openDashboard();
-}
+// Stay signed in after a refresh, until the 2-hour session ends.
+adminRequest("GET")
+  .then((result) => { if (result.signedIn) openDashboard(); })
+  .catch(() => {});

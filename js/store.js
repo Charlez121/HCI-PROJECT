@@ -49,6 +49,58 @@ const STOCK_BADGE_LIMIT = 5;
 // The steps an order goes through, in order
 const ORDER_STEPS = ["Pending", "Preparing", "Out for delivery", "Completed"];
 
+// ---------- Photos and sizes ----------
+const SITE_ROOT = window.location.pathname.includes("/pages/") ? "../" : "";
+
+// Flat delivery fee in pesos, added at checkout. 0 means free delivery.
+const DELIVERY_FEE = 0;
+
+const productImageFiles = ["tshirts/t1", "tshirts/t2", "tshirts/t3", "tshirts/t4", "tshirts/t5",
+  "pants/p1", "pants/p2", "pants/p3", "pants/p4", "pants/p5",
+  "outerwear/o1", "outerwear/o2", "outerwear/o3", "outerwear/o4", "outerwear/o5"];
+
+function getProductImage(productId) {
+  return productImageFiles[productId] ? `assets/images/products/${productImageFiles[productId]}.jpg` : "";
+}
+
+// Works for saved relative paths and for the full URLs older carts stored.
+function imageUrl(path) {
+  if (!path) return "";
+  return /^(https?:|file:|data:)/.test(path) ? path : SITE_ROOT + path;
+}
+
+function getProductSizes(productId) {
+  if (productId === 13) return ["L", "XL", "XXL", "3XL"]; // plus-size cut
+  return getProductCategory(productId) === "outerwear" ? ["S", "M", "L", "XL"] : ["S", "M", "L", "XL", "XXL"];
+}
+
+function peso(amount) {
+  return `₱ ${Number(amount).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
+
+function getCurrentAccount() {
+  const email = localStorage.getItem("currentUser");
+  return email ? (JSON.parse(localStorage.getItem("users")) || []).find((user) => user.email === email) : undefined;
+}
+
+function describeOrderItem(item) {
+  return `${item.name}${item.size ? ` (${item.size})` : ""} × ${item.qty}`;
+}
+
+// ---------- Stock per size ----------
+// product.stock is always the total of product.sizeStock. If only the total was
+// changed (first visit, demo data, reset), it is shared out across the sizes again.
+function withSizeStock(product) {
+  const sizes = getProductSizes(product.id);
+  const total = sizes.reduce((sum, size) => sum + (Number(product.sizeStock?.[size]) || 0), 0);
+  if (product.sizeStock && total === product.stock) return product;
+
+  const sizeStock = Object.fromEntries(sizes.map((size) => [size, 0]));
+  const order = ["M", "L", "S", "XL", "XXL", "3XL"].filter((size) => sizes.includes(size));
+  for (let unit = 0; unit < product.stock; unit++) sizeStock[order[unit % order.length]]++;
+  return { ...product, sizeStock };
+}
+
 // ---------- Products (stock + archive) ----------
 function getProducts() {
   const savedProducts = JSON.parse(localStorage.getItem("products"));
@@ -67,12 +119,12 @@ function getProducts() {
     const newProducts = defaultProducts.filter(
       (product) => !refreshedProducts.some((savedProduct) => savedProduct.id === product.id)
     );
-    const migratedProducts = [...refreshedProducts, ...JSON.parse(JSON.stringify(newProducts))];
+    const migratedProducts = [...refreshedProducts, ...JSON.parse(JSON.stringify(newProducts))].map(withSizeStock);
     saveProducts(migratedProducts);
     return migratedProducts;
   }
 
-  const startingProducts = JSON.parse(JSON.stringify(defaultProducts));
+  const startingProducts = JSON.parse(JSON.stringify(defaultProducts)).map(withSizeStock);
   localStorage.setItem("products", JSON.stringify(startingProducts));
   return startingProducts;
 }
@@ -170,9 +222,9 @@ function toggleWishlist(card, heartButton) {
 // ---------- Size guide (product pop-up) ----------
 // Approximate body measurements in centimeters for each category.
 const SIZE_GUIDES = {
-  tops: { columns: ["Chest", "Length"], sizes: { S: [96, 68], M: [102, 71], L: [108, 74], XL: [114, 77] } },
-  bottoms: { columns: ["Waist", "Inseam"], sizes: { S: [71, 76], M: [76, 78], L: [81, 80], XL: [86, 81] } },
-  outerwear: { columns: ["Chest", "Sleeve"], sizes: { S: [104, 60], M: [110, 62], L: [116, 64], XL: [122, 66] } }
+  tops: { columns: ["Chest", "Length"], sizes: { S: [96, 68], M: [102, 71], L: [108, 74], XL: [114, 77], XXL: [120, 79] } },
+  bottoms: { columns: ["Waist", "Inseam"], sizes: { S: [71, 76], M: [76, 78], L: [81, 80], XL: [86, 81], XXL: [91, 82] } },
+  outerwear: { columns: ["Chest", "Sleeve"], sizes: { S: [104, 60], M: [110, 62], L: [116, 64], XL: [122, 66], XXL: [128, 67], "3XL": [134, 68] } }
 };
 
 function getProductCategory(productId) {
@@ -195,7 +247,8 @@ function fillSizeGuide(productId, selectedSize) {
   document.getElementById("size-guide-col-2").textContent = guide.columns[1];
   document.getElementById("size-guide").open = false;
 
-  rows.replaceChildren(...Object.entries(guide.sizes).map(([size, [first, second]]) => {
+  const offered = getProductSizes(productId);
+  rows.replaceChildren(...Object.entries(guide.sizes).filter(([size]) => offered.includes(size)).map(([size, [first, second]]) => {
     const row = document.createElement("tr");
     row.dataset.size = size;
     [size, `${first} cm`, `${second} cm`].forEach((value, index) => {
@@ -210,12 +263,6 @@ function fillSizeGuide(productId, selectedSize) {
   highlightSizeGuideRow(selectedSize);
 }
 
-// Keep the highlighted row in step with the size buttons.
-document.querySelector(".modal-sizes")?.addEventListener("click", (event) => {
-  const sizeButton = event.target.closest(".modal-size");
-  if (sizeButton) highlightSizeGuideRow(sizeButton.textContent.trim());
-});
-
 // ---------- Recently viewed products ----------
 const RECENTLY_VIEWED_LIMIT = 6;
 
@@ -227,15 +274,15 @@ function saveRecentlyViewed(items) {
   localStorage.setItem("recentlyViewed", JSON.stringify(items));
 }
 
-function rememberViewedProduct(card) {
-  const productId = Number(card.dataset.productId);
-  const image = card.querySelector(".product-image img");
+function rememberViewedProduct(productId, name) {
+  const product = getProducts().find((item) => item.id === productId);
+  if (!product) return;
   const viewedProduct = {
     id: productId,
-    name: card.querySelector(".product-name").textContent,
-    price: card.querySelector(".product-price").textContent,
-    image: image ? image.getAttribute("src") : "",
-    category: getProductCategory(productId)
+    name,
+    price: `₱ ${product.price.toLocaleString("en-PH")}`,
+    image: getProductImage(productId),
+    category: product.category
   };
 
   const others = getRecentlyViewed().filter((item) => item.id !== productId);
