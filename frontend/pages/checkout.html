@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>URBN | Checkout</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/checkout.css">
+</head>
+
+<body class="account-page">
+  <header class="header">
+    <a href="../HCIPROJECT.html#home" class="logo">URBN</a>
+
+    <nav class="nav" aria-label="Main">
+      <a href="../HCIPROJECT.html#home" class="nav-link">Home</a>
+      <a href="../HCIPROJECT.html#newarrivals" class="nav-link">New Arrivals</a>
+      <a href="../HCIPROJECT.html#clothing" class="nav-link">Clothing</a>
+      <a href="../HCIPROJECT.html#about" class="nav-link">About</a>
+    </nav>
+
+    <div class="header-actions">
+      <a href="wishlist.html" class="icon-btn" aria-label="Wishlist">
+        <img src="../assets/icons/heart.svg" alt="" class="icon">
+      </a>
+      <a href="account.html" class="icon-btn" aria-label="Account">
+        <img src="../assets/icons/user.svg" alt="" class="icon">
+      </a>
+      <a href="cart.html" class="icon-btn" aria-label="Cart">
+        <img src="../assets/icons/cart.svg" alt="" class="icon">
+      </a>
+    </div>
+  </header>
+
+  <main class="checkout">
+    <h1 class="cart-title">CHECKOUT</h1>
+
+    <p class="checkout-empty" id="checkout-empty" hidden>
+      Your cart is empty. <a href="../HCIPROJECT.html#newarrivals">Keep shopping</a>
+    </p>
+
+    <div class="checkout-layout" id="checkout-layout">
+      <form class="checkout-form" id="checkout-form">
+        <h2>Delivery details</h2>
+
+        <fieldset class="saved-addresses" id="saved-addresses" hidden>
+          <legend>Saved addresses</legend>
+          <div id="saved-address-list"></div>
+          <button type="button" class="checkout-link" id="new-address">+ Use a new address</button>
+        </fieldset>
+        <p class="field-hint">Tap barangay, city, province or postal code to see suggestions.</p>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="ship-name">Full name</label>
+            <input type="text" id="ship-name" autocomplete="name" required>
+          </div>
+          <div class="field">
+            <label for="ship-phone">Contact number</label>
+            <input type="tel" id="ship-phone" placeholder="09123456789" pattern="09[0-9]{9}"
+              title="Enter an 11-digit number starting with 09" autocomplete="tel" required>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="ship-address">House no., street, building</label>
+          <input type="text" id="ship-address" placeholder="123 Sampaguita St., Unit 4B"
+            autocomplete="street-address" required>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="ship-barangay">Barangay</label>
+            <input type="text" id="ship-barangay" required>
+          </div>
+          <div class="field">
+            <label for="ship-city">City / Municipality</label>
+            <input type="text" id="ship-city" autocomplete="address-level2" required>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="ship-province">Province / Region</label>
+            <input type="text" id="ship-province" autocomplete="address-level1" required>
+          </div>
+          <div class="field">
+            <label for="ship-postal">Postal code</label>
+            <input type="text" id="ship-postal" inputmode="numeric" pattern="[0-9]{4}"
+              title="Enter a 4-digit postal code" autocomplete="postal-code" required>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="ship-notes">Delivery notes (optional)</label>
+          <textarea id="ship-notes" rows="2" placeholder="Landmark, gate color, best time to deliver..."></textarea>
+        </div>
+
+        <div class="address-save">
+          <label><input type="checkbox" id="save-address" checked> Save this address to my account</label>
+          <button type="button" class="checkout-link" id="update-address" hidden>Update saved address</button>
+        </div>
+
+        <h2>Payment method</h2>
+
+        <div class="pay-options">
+          <label class="pay-option">
+            <input type="radio" name="payment" value="Cash on Delivery" checked>
+            <span>
+              <strong>Cash on Delivery</strong>
+              <small>Pay in cash when your order arrives.</small>
+            </span>
+          </label>
+
+          <label class="pay-option">
+            <input type="radio" name="payment" value="GCash">
+            <span>
+              <strong>GCash</strong>
+              <small>Demo only: send your payment to 0912 345 6789 (URBN), then enter the reference number below.</small>
+            </span>
+          </label>
+        </div>
+
+        <div class="field" id="gcash-box" hidden>
+          <label for="gcash-reference">GCash reference number</label>
+          <input type="text" id="gcash-reference" inputmode="numeric"
+            placeholder="Reference no. from your GCash receipt" pattern="[0-9 ]{8,20}"
+            title="Enter the 8 to 20 digit reference number">
+        </div>
+
+        <button type="submit" class="account-btn" id="place-order">Place order</button>
+        <p class="checkout-message" id="checkout-message" role="alert"></p>
+      </form>
+
+      <aside class="checkout-summary" aria-label="Order summary">
+        <h2>Order summary</h2>
+        <div id="summary-items"></div>
+        <div class="summary-row"><span>Subtotal</span><span id="summary-subtotal"></span></div>
+        <div class="summary-row"><span>Delivery fee</span><span id="summary-fee"></span></div>
+        <div class="summary-total">
+          <span>Total</span>
+          <strong id="summary-total">₱ 0.00</strong>
+        </div>
+        <a class="checkout-edit" href="cart.html">Edit cart</a>
+      </aside>
+    </div>
+
+    <section class="checkout-success" id="checkout-success" hidden></section>
+  </main>
+
+  <script src="../api/bootstrap.js"></script>
+  <script src="../js/store.js"></script>
+  <script src="../js/cart.js"></script>
+  <script src="../js/header-nav.js"></script>
+  <script src="../js/site-extras.js"></script>
+  <script src="../js/autocomplete.js"></script>
+  <script src="../js/addresses.js"></script>
+  <script src="../js/checkout.js"></script>
+</body>
+
+</html>

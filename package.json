@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "description": "URBN. Vercel runs npm install here, which also installs the backend's packages. On your computer, run the site from the backend folder with npm start.",
+  "scripts": {
+    "postinstall": "npm ci --prefix backend"
+  }
+}

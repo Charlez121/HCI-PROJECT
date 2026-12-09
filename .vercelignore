@@ -1,1 +1,3 @@
+# Never upload these to Vercel: settings files hold passwords.
+.env*
 .claude

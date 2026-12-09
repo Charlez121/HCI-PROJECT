@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>URBN</title>
+
+  <!-- Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;800&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body id="home">
+
+  <!-- ================= ANNOUNCEMENT TICKER ================= -->
+  <div class="ticker" role="region" aria-label="Store highlights">
+    <div class="ticker-track">
+      <ul class="ticker-group">
+        <li>Original streetwear from Quezon City</li>
+        <li>Cash on delivery or GCash</li>
+        <li>Designed with local creators</li>
+        <li>Inspired by ukay-ukay culture</li>
+        <li>Sizes S to XXL with a size guide</li>
+      </ul>
+      <ul class="ticker-group" aria-hidden="true">
+        <li>Original streetwear from Quezon City</li>
+        <li>Cash on delivery or GCash</li>
+        <li>Designed with local creators</li>
+        <li>Inspired by ukay-ukay culture</li>
+        <li>Sizes S to XXL with a size guide</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ================= HEADER ================= -->
+  <header class="header">
+
+    <a href="#home" class="logo">URBN</a>
+
+    <nav class="nav" aria-label="Main">
+      <a href="#home" class="nav-link">Home</a>
+      <a href="#newarrivals" class="nav-link">New Arrivals</a>
+      <a href="#clothing" class="nav-link">Clothing</a>
+      <a href="#about" class="nav-link">About</a>
+    </nav>
+
+    <div class="header-actions">
+
+      <!-- Search bar -->
+      <form class="search" role="search" action="HCIPROJECT.html" method="get">
+        <button class="search-submit" type="submit" aria-label="Search">
+          <img src="assets/icons/search.svg" alt="" class="icon search-icon">
+        </button>
+        <input type="search" name="q" class="search-input" placeholder="Search..." aria-label="Search products">
+        <ul class="suggestions" hidden></ul>
+      </form>
+
+      <a href="pages/wishlist.html" class="icon-btn" aria-label="Wishlist">
+        <img src="assets/icons/heart.svg" alt="" class="icon">
+      </a>
+
+      <!-- Account -->
+      <a href="pages/account.html" class="icon-btn" aria-label="Account">
+        <img src="assets/icons/user.svg" alt="" class="icon">
+      </a>
+
+      <!-- Cart -->
+      <a href="pages/cart.html" class="icon-btn" aria-label="Cart">
+        <img src="assets/icons/cart.svg" alt="" class="icon">
+      </a>
+
+    </div>
+  </header>
+
+
+  <!-- ================= MAIN ================= -->
+  <main class="main">
+
+    <!-- Big banner slider (change the pictures in src) -->
+    <section class="box hero" id="hero" aria-roledescription="carousel" aria-label="Featured collections">
+
+      <div class="slide active" role="group" aria-roledescription="slide" aria-label="1 of 3" style="--focus: 50% 22%">
+        <img src="assets/images/home/hero3.jpg" alt="">
+        <div class="box-text">
+          <p class="box-label">QUEZON CITY STREETWEAR</p>
+          <h2 class="box-title">URBN</h2>
+          <p class="box-sub">Original designs. Everyday fits. Made for your city.</p>
+          <a href="#newarrivals" class="hero-cta">Shop new arrivals <span aria-hidden="true">&rarr;</span></a>
+        </div>
+      </div>
+
+      <div class="slide" role="group" aria-roledescription="slide" aria-label="2 of 3" style="--focus: 50% 55%">
+        <img src="assets/images/home/hero3.jpg" alt="">
+        <div class="box-text">
+          <p class="box-label">NEW ARRIVALS</p>
+          <h2 class="box-title">Fresh Drops</h2>
+          <p class="box-sub">Fresh pieces inspired by street style.</p>
+          <a href="category.html?category=tops" class="hero-cta">Shop tops <span aria-hidden="true">&rarr;</span></a>
+        </div>
+      </div>
+
+      <div class="slide" role="group" aria-roledescription="slide" aria-label="3 of 3" style="--focus: 50% 88%">
+        <img src="assets/images/home/hero3.jpg" alt="">
+        <div class="box-text">
+          <p class="box-label">OUTERWEAR</p>
+          <h2 class="box-title">Layer Up</h2>
+          <p class="box-sub">Jackets built for the city.</p>
+          <a href="category.html?category=outerwear" class="hero-cta">Shop outerwear <span aria-hidden="true">&rarr;</span></a>
+        </div>
+      </div>
+
+      <button type="button" class="hero-arrow hero-prev" aria-label="Previous slide">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <button type="button" class="hero-arrow hero-next" aria-label="Next slide">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+      </button>
+
+      <div class="dots">
+        <button class="dot active" aria-label="Slide 1" aria-current="true"></button>
+        <button class="dot" aria-label="Slide 2"></button>
+        <button class="dot" aria-label="Slide 3"></button>
+      </div>
+
+      <button type="button" class="hero-pause" aria-label="Pause slideshow" aria-pressed="false">
+        <span class="hero-pause-icon" aria-hidden="true"></span>
+      </button>
+
+    </section>
+
+    <!-- 3 boxes below the banner (change the picture in each src) -->
+    <section class="cards">
+
+      <a href="category.html?category=tops" class="box card clothing-category">
+        <img src="assets/images/home/1.jpg" alt="">
+        <div class="box-text">
+          <h2 class="box-title">STREETWEAR</h2>
+          <p class="box-sub">Everyday street fits</p>
+        </div>
+      </a>
+
+      <a href="#newarrivals" class="box card clothing-category">
+        <img src="assets/images/home/2.jpg" alt="">
+        <div class="box-text">
+          <h2 class="box-title">NEW ARRIVALS</h2>
+          <p class="box-sub">Fresh drops this week</p>
+        </div>
+      </a>
+
+      <a href="#clothing" class="box card clothing-category">
+        <img src="assets/images/home/3.jpg" alt="">
+        <div class="box-text">
+          <h2 class="box-title">OUTERWEAR</h2>
+          <p class="box-sub">Layer up your look</p>
+        </div>
+      </a>
+
+    </section>
+
+    <!-- New arrivals -->
+    <section class="new-arrivals" id="newarrivals" aria-labelledby="new-arrivals-title">
+      <h1 class="section-title" id="new-arrivals-title">NEW ARRIVALS</h1>
+      <p class="search-status" role="status" aria-live="polite" hidden></p>
+      <div class="products">
+        <article class="product" data-category="tops" data-product-id="0">
+          <div class="product-image">
+            <img src="assets/images/products/tshirts/t1.jpg" alt="T-shirt">
+          </div>
+          <div class="product-info">
+            <div>
+              <p class="product-name">Stay Gold Oversized Tee</p>
+              <p class="product-price">₱ 1,299</p>
+            </div>
+            <button class="add-cart" aria-label="Add Stay Gold Oversized Tee to cart">
+              <img src="assets/icons/cart.svg" alt="">
+            </button>
+          </div>
+        </article>
+        <article class="product" data-category="tops" data-product-id="1">
+          <div class="product-image">
+            <img src="assets/images/products/tshirts/t2.jpg" alt="T-shirt">
+          </div>
+          <div class="product-info">
+            <div>
+              <p class="product-name">Urban Graffiti Crop Tee</p>
+              <p class="product-price">₱ 899</p>
+            </div>
+            <button class="add-cart" aria-label="Add Urban Graffiti Crop Tee to cart">
+              <img src="assets/icons/cart.svg" alt="">
+            </button>
+          </div>
+        </article>
+        <article class="product" data-category="tops" data-product-id="2">
+          <div class="product-image">
+            <img src="assets/images/products/tshirts/t3.jpg" alt="T-shirt">
+          </div>
+          <div class="product-info">
+            <div>
+              <p class="product-name">Acid Wash Graphic Top</p>
+              <p class="product-price">₱ 1,099</p>
+            </div>
+            <button class="add-cart" aria-label="Add Acid Wash Graphic Top to cart">
+              <img src="assets/icons/cart.svg" alt="">
+            </button>
+          </div>
+        </article>
+        <article class="product" data-category="tops" data-product-id="3">
+          <div class="product-image">
+            <img src="assets/images/products/tshirts/t4.jpg" alt="T-shirt">
+          </div>
+          <div class="product-info">
+            <div>
+              <p class="product-name">Street Style Boxy Tee</p>
+              <p class="product-price">₱ 1,499</p>
+            </div>
+            <button class="add-cart" aria-label="Add Street Style Boxy Tee to cart">
+              <img src="assets/icons/cart.svg" alt="">
+            </button>
+          </div>
+        </article>
+        <article class="product" data-category="tops" data-product-id="4">
+          <div class="product-image">
+            <img src="assets/images/products/tshirts/t5.jpg" alt="T-shirt">
+          </div>
+          <div class="product-info">
+            <div>
+              <p class="product-name">Faded Black Logo Tee</p>
+              <p class="product-price">₱ 999</p>
+            </div>
+            <button class="add-cart" aria-label="Add Faded Black Logo Tee to cart">
+              <img src="assets/icons/cart.svg" alt="">
+            </button>
+          </div>
+        </article>
+        <article class="product" data-category="bottoms" data-product-id="5">
+          <div class="product-image">
+            <img src="assets/images/products/pants/p1.jpg" alt="Pants">
+          </div>
+          <div class="product-info">
+            <div>
+              <p class="product-name">Utility Cargo Pants</p>
+              <p class="product-price">₱ 1,799</p>
+            </div>
+            <button class="add-cart" aria-label="Add Utility Cargo Pants to cart">
+              <img src="assets/icons/cart.svg" alt="">
+            </button>
+          </div>
+        </article>
+        <article class="product" data-category="bottoms" data-product-id="6">
+          <div class="product-image">
+            <img src="assets/images/products/pants/p2.jpg" alt="Pants">
+          </div>
+          <div class="product-info">
+            <div>
+              <p class="product-name">Relaxed Fit Denim</p>
+              <p class="product-price">₱ 1,899</p>
+            </div>
+            <button class="add-cart" aria-label="Add Relaxed Fit Denim to cart">
+              <img src="assets/icons/cart.svg" alt="">
+            </button>
+          </div>
+        </article>
+        <article class="product" data-category="bottoms" data-product-id="7">
+          <div class="product-image">
+            <img src="assets/images/products/pants/p3.jpg" alt="Pants">
+          </div>
+          <div class="product-info">
+            <div>
+              <p class="product-name">Everyday Wide-Leg Trousers</p>
+              <p class="product-price">₱ 1,599</p>
+            </div>
+            <button class="add-cart" aria-label="Add Everyday Wide-Leg Trousers to cart">
+              <img src="assets/icons/cart.svg" alt="">
+            </button>
+          </div>
+        </article>
+        <article class="product" data-category="bottoms" data-product-id="8">
+          <div class="product-image">
+            <img src="assets/images/products/pants/p4.jpg" alt="Pants">
+          </div>
+          <div class="product-info">
+            <div>
+              <p class="product-name">City Track Pants</p>
+              <p class="product-price">₱ 1,699</p>
+            </div>
+            <button class="add-cart" aria-label="Add City Track Pants to cart">
+              <img src="assets/icons/cart.svg" alt="">
+            </button>
+          </div>
+        </article>
+        <article class="product" data-category="bottoms" data-product-id="9">
+          <div class="product-image">
+            <img src="assets/images/products/pants/p5.jpg" alt="Pants">
+          </div>
+          <div class="product-info">
+            <div>
+              <p class="product-name">Essential Workwear Pants</p>
+              <p class="product-price">₱ 1,799</p>
+            </div>
+            <button class="add-cart" aria-label="Add Essential Workwear Pants to cart">
+              <img src="assets/icons/cart.svg" alt="">
+            </button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Recently viewed (filled by main.js; stays hidden until a product is opened) -->
+    <section class="recently-viewed" id="recently-viewed" aria-labelledby="recent-title" hidden>
+      <div class="recent-head">
+        <h2 class="recent-title" id="recent-title">RECENTLY VIEWED</h2>
+        <button type="button" class="recent-clear" id="recent-clear">Clear history</button>
+      </div>
+      <ul class="recent-list" id="recent-list"></ul>
+    </section>
+
+  </main>
+
+
+  <!-- ================= CLOTHING ================= -->
+  <section class="clothing" id="clothing" aria-labelledby="clothing-title">
+    <h2 class="section-title" id="clothing-title">CLOTHING</h2>
+
+    <div class="cards">
+      <a href="category.html?category=tops" class="box card clothing-category" aria-label="Show tops">
+        <img src="assets/images/products/tshirts/t1.jpg" alt="">
+        <div class="box-text">
+          <h3 class="box-title">TOPS</h3>
+          <p class="box-sub">Everyday essentials</p>
+        </div>
+      </a>
+
+      <a href="category.html?category=bottoms" class="box card clothing-category" aria-label="Show bottoms">
+        <img src="assets/images/products/pants/p1.jpg" alt="">
+        <div class="box-text">
+          <h3 class="box-title">BOTTOMS</h3>
+          <p class="box-sub">Fits for every day</p>
+        </div>
+      </a>
+
+      <a href="category.html?category=outerwear" class="box card clothing-category" aria-label="Show outerwear">
+        <img src="assets/images/products/outerwear/o3.jpg" alt="">
+        <div class="box-text">
+          <h3 class="box-title">OUTERWEAR</h3>
+          <p class="box-sub">Layer up your look</p>
+        </div>
+      </a>
+
+    </div>
+  </section>
+
+
+  <!-- ================= ABOUT ================= -->
+  <section class="our-story" id="about" aria-labelledby="our-story-title">
+    <h2 class="section-title" id="our-story-title">OUR STORY</h2>
+
+    <div class="story-panel">
+      <p class="story-lead">Street style, made original and easy to find.</p>
+      <div class="story-copy">
+        <p>URBN is an online streetwear shop for young shoppers in Quezon City. We bring product photos, descriptions,
+          sizes, prices, and ordering together in one place, so finding a new everyday fit does not mean visiting
+          scattered stores or digging through endless social posts.</p>
+        <p>Our pieces are new clothing inspired by the individuality and creativity of ukay-ukay culture. We also
+          champion independent designers and young makers by turning selected original concepts into clothing under
+          the URBN brand.</p>
+        <p><strong>Distinctive designs. Local creativity. Streetwear for your everyday.</strong></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="reviews-section" id="reviews" aria-labelledby="reviews-title">
+    <h2 class="section-title" id="reviews-title">CUSTOMER REVIEWS</h2>
+    <div id="store-reviews"></div>
+  </section>
+
+  <section class="creator-program" id="creators" aria-labelledby="creator-title">
+    <div class="creator-copy">
+      <p class="creator-eyebrow">MADE WITH LOCAL CREATORS</p>
+      <h2 id="creator-title">Have a design idea?</h2>
+      <p>Independent designers and young makers can share an original clothing concept with URBN. Tell us about your
+        idea and include a link to a portfolio or design preview. Selected concepts may be developed as URBN pieces.</p>
+      <p class="creator-disclaimer">This student-project prototype sends your concept to the URBN admin panel. It does not
+        upload files, so share a link instead.</p>
+    </div>
+    <form class="creator-form" id="creator-form">
+      <label for="creator-name">Your name</label>
+      <input id="creator-name" name="name" autocomplete="name" maxlength="80" required>
+
+      <label for="creator-email">Email address</label>
+      <input id="creator-email" name="email" type="email" autocomplete="email" maxlength="120" required>
+
+      <label for="creator-title-input">Design or concept name</label>
+      <input id="creator-title-input" name="title" maxlength="100" required>
+
+      <label for="creator-link">Portfolio or design link <span>(optional)</span></label>
+      <input id="creator-link" name="designUrl" type="url" maxlength="300" placeholder="https://">
+
+      <label for="creator-description">Tell us about your concept</label>
+      <textarea id="creator-description" name="description" rows="5" maxlength="1000" required></textarea>
+
+      <button class="account-btn" type="submit">Submit design idea</button>
+      <p class="creator-message" id="creator-message" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+
+  <section class="project-scope" aria-labelledby="project-scope-title">
+    <h2 class="section-title" id="project-scope-title">PROJECT SCOPE &amp; LIMITATIONS</h2>
+    <div class="project-scope-grid">
+      <article>
+        <h3>Who it serves</h3>
+        <p>URBN is designed for young people in Quezon City who want convenient access to new, distinctive urban
+          clothing, and for the seller and local creators who bring original designs to the store.</p>
+        <p>The project period indicated on the manuscript cover is November 2026.</p>
+      </article>
+      <article>
+        <h3>What the prototype includes</h3>
+        <p>Customers can browse a product catalog with photos, sizes, and prices, manage a cart and wishlist, place
+          sample orders, and view order progress. The seller can monitor orders, update stock, and archive or restore
+          products, while creators can submit design concepts for review.</p>
+      </article>
+      <article>
+        <h3>Current limitations</h3>
+        <p>This frontend prototype stores its demo data in the current browser only. It has no shared server, live
+          payment processing, delivery integration, file upload, or real production and approval workflow. Creator
+          submissions are not sent to URBN outside this browser.</p>
+      </article>
+    </div>
+  </section>
+
+  <script src="api/bootstrap.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/creators.js"></script>
+  <script src="js/cart.js"></script>
+  <script src="js/reviews.js"></script>
+  <script src="js/product-modal.js"></script>
+  <script src="js/search.js"></script>
+  <script src="js/header-nav.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/site-extras.js"></script>
+</body>
+
+</html>
