@@ -717,9 +717,6 @@ app.use((req, res, next) => {
   if (req.path.startsWith("/pages/admin")) res.setHeader("X-Robots-Tag", "noindex, nofollow");
   next();
 });
-// The home page is /streetwear. The old address still works.
-app.get("/streetwear", (req, res) => res.sendFile(path.join(root, "streetwear.html")));
-app.get("/HCIPROJECT.html", (req, res) => res.redirect(307, "/streetwear" + req.originalUrl.slice(req.path.length)));
 app.use(express.static(root, { index: "index.html", dotfiles: "deny" }));
 
 // "npm start" runs this file directly: set up the database, then start the web server.

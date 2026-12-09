@@ -214,7 +214,7 @@ function showReceipt(order) {
   addDetail("Total", peso(order.total));
 
   const shopLink = createElement("a", "checkout-link checkout-link-main", "Continue shopping");
-  shopLink.href = "../streetwear#newarrivals";
+  shopLink.href = "../HCIPROJECT.html#newarrivals";
 
   const ordersLink = createElement("a", "checkout-link", "View my orders");
   ordersLink.href = "account.html";

@@ -26,7 +26,7 @@ function getCurrentUser() {
 function logInUser() {
   const nextPage = new URLSearchParams(window.location.search).get("next");
   // Only follow a plain page name, never an outside or script URL.
-  window.location.href = /^[a-z]+\.html$/.test(nextPage || "") ? nextPage : "../streetwear";
+  window.location.href = /^[a-z]+\.html$/.test(nextPage || "") ? nextPage : "../HCIPROJECT.html";
 }
 
 function showWelcomePanel() {

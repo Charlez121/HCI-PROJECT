@@ -5,7 +5,7 @@
   const root = window.location.pathname.includes("/pages/") ? "../" : "";
   const pages = root ? "" : "pages/";
   const isHome = document.body.id === "home";
-  const homeUrl = isHome ? "" : `${root}streetwear`;
+  const homeUrl = isHome ? "" : `${root}HCIPROJECT.html`;
 
   // ---------- Skip link (keyboard users jump past the header) ----------
   const mainContent = document.querySelector("main");

@@ -8,7 +8,7 @@ function renderWishlist() {
   if (items.length === 0) {
     const emptyMessage = createElement("p", "cart-empty", "Your wishlist is empty. Tap the heart on a product to save it here. ");
     const shopLink = createElement("a", "empty-cta", "Browse new arrivals →");
-    shopLink.href = "../streetwear#newarrivals";
+    shopLink.href = "../HCIPROJECT.html#newarrivals";
     emptyMessage.append(shopLink);
     wishlistList.append(emptyMessage);
     return;
