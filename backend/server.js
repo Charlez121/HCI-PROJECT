@@ -17,10 +17,18 @@ const USER_SESSION_DAYS = 7;
 const DELIVERY_FEE = 0; // keep the same as DELIVERY_FEE in frontend/js/store.js
 const ORDER_STEPS = ["Pending", "Preparing", "Out for delivery", "Completed"];
 const PAYMENT_METHODS = ["Cash on Delivery", "GCash"];
+const CATEGORIES = ["tops", "bottoms", "outerwear"];
+const DESIGN_DECISIONS = ["Reviewed", "Accepted", "Declined"];
+const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 
 const app = express();
 app.disable("x-powered-by");
-app.use(express.json({ limit: "100kb" }));
+
+// Request bodies are JSON of at most 100 KB. Product photos are bigger, so the admin's
+// product routes read their own bodies (up to 3 MB) after checking the admin is signed in.
+const jsonBody = express.json({ limit: "100kb" });
+const photoBody = express.json({ limit: "3mb" });
+app.use((req, res, next) => (req.path.startsWith("/api/admin/products") ? next() : jsonBody(req, res, next)));
 app.use((req, res, next) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
@@ -59,6 +67,55 @@ const phone = (value, allowEmpty = false) => {
   const result = text(value, 11, "the contact number", allowEmpty);
   return result ? matching(result, /^09\d{9}$/, "Enter an 11-digit number starting with 09.") : result;
 };
+
+// Name, category, price and description from the admin's product form.
+function readProductDetails(body = {}) {
+  const name = text(body.name, 120, "the product name");
+  if (!CATEGORIES.includes(body.category)) throw new InputError("Please choose a category.");
+  const price = Number(body.price);
+  if (!Number.isFinite(price) || price < 1 || price > 1000000) {
+    throw new InputError("Enter a price from ₱1 to ₱1,000,000.");
+  }
+  return { name, category: body.category, price: Math.round(price * 100) / 100,
+    description: text(body.description, 500, "the description") };
+}
+
+// One whole number of pieces for each size, in the same order as sizes.
+function readSizeStock(sizes, sizeStock) {
+  const counts = sizes.map((size) => Number(sizeStock?.[size]));
+  if (counts.some((count) => !Number.isInteger(count) || count < 0 || count > 100000)) {
+    throw new InputError("Stock must be a whole number greater than or equal to zero.");
+  }
+  return counts;
+}
+
+// The admin page makes each photo smaller and sends it as a JPEG data URL.
+function readPhoto(value) {
+  const match = /^data:image\/jpeg;base64,([A-Za-z0-9+/]+={0,2})$/.exec(typeof value === "string" ? value : "");
+  const photo = match ? Buffer.from(match[1], "base64") : null;
+  // Every JPEG file starts with the bytes FF D8 FF.
+  if (!photo || photo[0] !== 0xff || photo[1] !== 0xd8 || photo[2] !== 0xff) {
+    throw new InputError("Please choose a photo (JPG, PNG or WebP).");
+  }
+  if (photo.length > MAX_PHOTO_BYTES) throw new InputError("That photo is too big. Please choose one under 2 MB.");
+  return photo;
+}
+
+// Runs work(connection) as one transaction: all of it is saved, or none of it.
+async function inTransaction(work) {
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const result = await work(connection);
+    await connection.commit();
+    return result;
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
 
 // Wraps a route so thrown errors become JSON answers instead of crashing the server.
 const route = (handler) => async (req, res) => {
@@ -109,15 +166,19 @@ function requireAdmin(req, res, next) {
 // ---------- Reading data in the shape the pages already use ----------
 async function loadProducts() {
   const [products] = await pool.query(
-    "SELECT id, name, category, price, archived, archived_at AS archivedAt FROM products ORDER BY id");
+    `SELECT id, name, category, price, description, photo_version AS photoVersion,
+       archived, archived_at AS archivedAt FROM products ORDER BY id`);
   const [sizes] = await pool.query("SELECT product_id, size, stock FROM product_sizes");
-  return products.map((product) => {
+  return products.map(({ photoVersion, ...product }) => {
     const sizeStock = Object.fromEntries(sizesFor(product).map((size) => [size, 0]));
-    sizes.filter((row) => row.product_id === product.id).forEach((row) => { sizeStock[row.size] = row.stock; });
+    sizes.filter((row) => row.product_id === product.id && row.size in sizeStock)
+      .forEach((row) => { sizeStock[row.size] = row.stock; });
     return {
       ...product,
       archived: Boolean(product.archived),
       archivedAt: product.archivedAt ? product.archivedAt.toISOString() : undefined,
+      // Only for photos uploaded on the admin page; ?v= changes whenever the photo does.
+      image: photoVersion ? `api/product-images/${product.id}?v=${photoVersion}` : undefined,
       sizeStock,
       stock: Object.values(sizeStock).reduce((sum, count) => sum + count, 0)
     };
@@ -210,6 +271,19 @@ app.get("/api/bootstrap.js", route(async (req, res) => {
   res.setHeader("Content-Type", "text/javascript; charset=utf-8");
   res.setHeader("Cache-Control", "no-store");
   res.send(`window.URBN = ${JSON.stringify(data).replace(/</g, "\\u003c")};`);
+}));
+
+// Photos uploaded on the admin page. A new photo gets a new ?v= in its address,
+// so browsers and Vercel may keep each one for as long as they like.
+app.get("/api/product-images/:id", route(async (req, res) => {
+  const productId = Number(req.params.id);
+  const [[photo]] = Number.isInteger(productId)
+    ? await pool.query("SELECT mime, data FROM product_images WHERE product_id = ?", [productId])
+    : [[]];
+  if (!photo) return res.status(404).json({ error: "That photo could not be found." });
+  res.setHeader("Content-Type", photo.mime);
+  res.setHeader("Cache-Control", "public, max-age=31536000, s-maxage=31536000, immutable");
+  res.send(photo.data);
 }));
 
 // ---------- Customer accounts ----------
@@ -446,42 +520,83 @@ app.get("/api/admin/data", requireAdmin, route(async (req, res) => {
   });
 }));
 
-app.patch("/api/admin/products/:id", requireAdmin, route(async (req, res) => {
+async function savePhoto(connection, productId, photo) {
+  await connection.query(
+    `INSERT INTO product_images (product_id, mime, data) VALUES (?, 'image/jpeg', ?)
+     ON DUPLICATE KEY UPDATE mime = VALUES(mime), data = VALUES(data)`, [productId, photo]);
+  // A new version gives the photo a new address, so no browser shows the old one from its cache.
+  await connection.query("UPDATE products SET photo_version = ? WHERE id = ?", [Date.now(), productId]);
+}
+
+async function saveSizeStock(connection, productId, sizes, counts) {
+  for (const [index, size] of sizes.entries()) {
+    await connection.query(
+      `INSERT INTO product_sizes (product_id, size, stock) VALUES (?, ?, ?)
+       ON DUPLICATE KEY UPDATE stock = VALUES(stock)`, [productId, size, counts[index]]);
+  }
+}
+
+// Adds a product from the admin's "Add product" form. It goes on sale straight away.
+app.post("/api/admin/products", requireAdmin, photoBody, route(async (req, res) => {
+  const details = readProductDetails(req.body);
+  const photo = readPhoto(req.body?.photo);
+  const sizes = sizesFor({ category: details.category });
+  const counts = readSizeStock(sizes, req.body?.sizeStock);
+  if (counts.every((count) => count === 0)) {
+    throw new InputError("Add at least one piece of stock so the product can go on sale.");
+  }
+
+  const productId = await inTransaction(async (connection) => {
+    // The next free id; if another product takes it at the same moment, try the one after.
+    for (let attempt = 0; ; attempt++) {
+      const [[{ nextId }]] = await connection.query("SELECT COALESCE(MAX(id), -1) + 1 AS nextId FROM products");
+      try {
+        await connection.query("INSERT INTO products (id, name, category, price, description) VALUES (?, ?, ?, ?, ?)",
+          [nextId, details.name, details.category, details.price, details.description]);
+      } catch (error) {
+        if (error.code === "ER_DUP_ENTRY" && attempt < 5) continue;
+        throw error;
+      }
+      await saveSizeStock(connection, nextId, sizes, counts);
+      await savePhoto(connection, nextId, photo);
+      return nextId;
+    }
+  });
+  res.status(201).json({ productId, products: await loadProducts() });
+}));
+
+// Changes a product: its details and photo (the Edit form), its stock per size (Save),
+// or whether it is on sale (Archive and Restore).
+app.patch("/api/admin/products/:id", requireAdmin, photoBody, route(async (req, res) => {
   const productId = Number(req.params.id);
   const [[product]] = await pool.query("SELECT * FROM products WHERE id = ?", [productId]);
   if (!product) return res.status(404).json({ error: "That product could not be found." });
 
-  const connection = await pool.getConnection();
-  try {
-    await connection.beginTransaction();
-    let archived = typeof req.body?.archived === "boolean" ? req.body.archived : Boolean(product.archived);
+  const body = req.body || {};
+  const details = body.name !== undefined ? readProductDetails(body) : null;
+  const photo = body.photo !== undefined ? readPhoto(body.photo) : null;
+  const sizes = sizesFor({ ...product, ...details });
+  const counts = body.sizeStock ? readSizeStock(sizes, body.sizeStock) : null;
 
-    if (req.body?.sizeStock) {
-      const sizes = sizesFor(product);
-      const counts = sizes.map((size) => Number(req.body.sizeStock[size]));
-      if (counts.some((count) => !Number.isInteger(count) || count < 0 || count > 100000)) {
-        throw new InputError("Stock must be a whole number greater than or equal to zero.");
-      }
-      for (const [index, size] of sizes.entries()) {
-        await connection.query(
-          `INSERT INTO product_sizes (product_id, size, stock) VALUES (?, ?, ?)
-           ON DUPLICATE KEY UPDATE stock = VALUES(stock)`, [productId, size, counts[index]]);
-      }
+  await inTransaction(async (connection) => {
+    let archived = typeof body.archived === "boolean" ? body.archived : Boolean(product.archived);
+    if (details) {
+      await connection.query("UPDATE products SET name = ?, category = ?, price = ?, description = ? WHERE id = ?",
+        [details.name, details.category, details.price, details.description, productId]);
+      // A new category can mean other sizes (outerwear has no XXL), so drop sizes it no longer has.
+      await connection.query("DELETE FROM product_sizes WHERE product_id = ? AND size NOT IN (?)", [productId, sizes]);
+    }
+    if (photo) await savePhoto(connection, productId, photo);
+    if (counts) {
+      await saveSizeStock(connection, productId, sizes, counts);
       // Sold-out products leave the shop automatically.
       if (counts.every((count) => count === 0)) archived = true;
     }
-
     await connection.query(
       `UPDATE products SET archived = ?,
          archived_at = CASE WHEN ? THEN COALESCE(archived_at, NOW()) ELSE NULL END WHERE id = ?`,
       [archived, archived, productId]);
-    await connection.commit();
-  } catch (error) {
-    await connection.rollback();
-    throw error;
-  } finally {
-    connection.release();
-  }
+  });
   res.json({ products: await loadProducts() });
 }));
 
@@ -494,9 +609,12 @@ app.patch("/api/admin/orders/:id", requireAdmin, route(async (req, res) => {
   res.json({ status: next, orders: await loadOrders() });
 }));
 
+// The seller's decision on a creator's design: Accepted (URBN will buy and produce it) or Declined.
 app.patch("/api/admin/design-submissions/:id", requireAdmin, route(async (req, res) => {
-  const [result] = await pool.query("UPDATE design_submissions SET status = 'Reviewed' WHERE id = ?",
-    [Number(req.params.id)]);
+  const status = req.body?.status ?? "Reviewed";
+  if (!DESIGN_DECISIONS.includes(status)) throw new InputError("Please choose Accept or Decline.");
+  const [result] = await pool.query("UPDATE design_submissions SET status = ? WHERE id = ?",
+    [status, Number(req.params.id)]);
   if (!result.affectedRows) return res.status(404).json({ error: "That design submission could not be found." });
   res.json({ designSubmissions: await loadDesignSubmissions() });
 }));
@@ -562,7 +680,8 @@ app.post("/api/admin/demo", requireAdmin, route(async (req, res) => {
   res.json({ products: await loadProducts(), orders: await loadOrders(), customers: await loadCustomers() });
 }));
 
-// Clears orders and saved addresses and restores starting stock. Accounts, reviews and designs stay.
+// Clears orders and saved addresses and restores the starting products.
+// Accounts, reviews, designs and products added on the admin page stay.
 app.post("/api/admin/reset", requireAdmin, route(async (req, res) => {
   const connection = await pool.getConnection();
   try {
@@ -582,6 +701,15 @@ app.post("/api/admin/reset", requireAdmin, route(async (req, res) => {
 }));
 
 app.use("/api", (req, res) => res.status(404).json({ error: "Not found." }));
+
+// Bodies that are too big or are not valid JSON get a clear answer instead of an error page.
+app.use((error, req, res, next) => {
+  if (error.type === "entity.too.large") {
+    return res.status(413).json({ error: "That is too much to send at once. Please choose a smaller photo." });
+  }
+  if (error.type === "entity.parse.failed") return res.status(400).json({ error: "The request could not be read." });
+  next(error);
+});
 
 // ---------- The website: only the frontend folder is served ----------
 const root = path.join(__dirname, "..", "frontend");

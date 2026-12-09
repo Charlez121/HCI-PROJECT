@@ -21,7 +21,7 @@ creatorForm.addEventListener("submit", async (event) => {
       }
     });
     creatorForm.reset();
-    creatorMessage.textContent = "Thanks! Your design idea was sent to the URBN team.";
+    creatorMessage.textContent = "Thanks! Your design idea was sent to the URBN team. We review every design and will email you if yours is selected.";
   } catch (error) {
     creatorMessage.textContent = error.message;
   } finally {

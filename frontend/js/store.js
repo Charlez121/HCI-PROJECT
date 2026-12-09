@@ -8,8 +8,8 @@ const URBN = window.URBN || {
 };
 if (!URBN.online) console.warn("URBN: the server is not running, so nothing can be saved. Start it with \"npm start\" in the backend folder.");
 
-// Starting products. CHANGE names, prices and stock here.
-// "id" must match data-product-id in your HTML.
+// Starting products, used only when the server is not running (the server's list is in
+// backend/catalog.js). Add and edit products on the admin page. "id" must match data-product-id in your HTML.
 const defaultProducts = [
   { id: 0, name: "Nirvana Oversized Rock Tee", category: "tops", price: 1299, stock: 10, archived: false },
   { id: 1, name: "Black Graphic Streetwear Tee", category: "tops", price: 899, stock: 8, archived: false },
@@ -46,8 +46,15 @@ const productDescriptions = {
   14: "A statement leather jacket with zip details and a rebellious streetwear finish."
 };
 
+// The server's data for one product. (These helpers can't use getProducts(): it calls them
+// while it builds the starting list when the server is off.)
+function serverProduct(productId) {
+  return URBN.products?.find((item) => item.id === productId);
+}
+
 function getProductDescription(productId) {
-  return productDescriptions[productId] || "New URBN streetwear, designed for everyday self-expression.";
+  return serverProduct(productId)?.description || productDescriptions[productId]
+    || "New URBN streetwear, designed for everyday self-expression.";
 }
 
 const STOCK_BADGE_LIMIT = 5;
@@ -65,7 +72,10 @@ const productImageFiles = ["tshirts/t1", "tshirts/t2", "tshirts/t3", "tshirts/t4
   "pants/p1", "pants/p2", "pants/p3", "pants/p4", "pants/p5",
   "outerwear/o1", "outerwear/o2", "outerwear/o3", "outerwear/o4", "outerwear/o5"];
 
+// Photos uploaded on the admin page come from the server; the starting products use these files.
 function getProductImage(productId) {
+  const uploaded = serverProduct(productId)?.image;
+  if (uploaded) return uploaded;
   return productImageFiles[productId] ? `assets/images/products/${productImageFiles[productId]}.jpg` : "";
 }
 
@@ -75,9 +85,16 @@ function imageUrl(path) {
   return /^(https?:|file:|data:)/.test(path) ? path : SITE_ROOT + path;
 }
 
+// Sizes a product comes in. Same rule as sizesFor() in backend/catalog.js.
+function sizesForCategory(category) {
+  return category === "outerwear" ? ["S", "M", "L", "XL"] : ["S", "M", "L", "XL", "XXL"];
+}
+
 function getProductSizes(productId) {
+  const sizeStock = serverProduct(productId)?.sizeStock;
+  if (sizeStock) return Object.keys(sizeStock);
   if (productId === 13) return ["L", "XL", "XXL", "3XL"]; // plus-size cut
-  return getProductCategory(productId) === "outerwear" ? ["S", "M", "L", "XL"] : ["S", "M", "L", "XL", "XXL"];
+  return sizesForCategory(getProductCategory(productId));
 }
 
 // Sends a request to the Express server and returns its JSON answer.
@@ -224,7 +241,7 @@ const SIZE_GUIDES = {
 };
 
 function getProductCategory(productId) {
-  const product = defaultProducts.find((item) => item.id === productId);
+  const product = serverProduct(productId) || defaultProducts.find((item) => item.id === productId);
   return product ? product.category : "tops";
 }
 
@@ -259,6 +276,15 @@ function fillSizeGuide(productId, selectedSize) {
   highlightSizeGuideRow(selectedSize);
 }
 
+// ---------- Saved items show the product as it is now ----------
+// Cart lines, wishlist items and recently viewed products are saved in this browser with
+// the name, price and photo the product had then. This swaps in its current ones from the
+// database, so a product renamed on the admin page shows its new name everywhere.
+function withCurrentDetails(item) {
+  const product = getProducts().find((saved) => saved.id === item.id);
+  return product ? { ...item, name: product.name, price: product.price, image: getProductImage(item.id) } : item;
+}
+
 // ---------- Recently viewed products ----------
 const RECENTLY_VIEWED_LIMIT = 6;
 
@@ -270,13 +296,13 @@ function saveRecentlyViewed(items) {
   localStorage.setItem("recentlyViewed", JSON.stringify(items));
 }
 
-function rememberViewedProduct(productId, name) {
+function rememberViewedProduct(productId) {
   const product = getProducts().find((item) => item.id === productId);
   if (!product) return;
   const viewedProduct = {
     id: productId,
-    name,
-    price: `₱ ${product.price.toLocaleString("en-PH")}`,
+    name: product.name,
+    price: product.price,
     image: getProductImage(productId),
     category: product.category
   };
@@ -290,6 +316,50 @@ function addStockBadge(imageBox, text, cssClass) {
   badge.className = `stock-badge ${cssClass}`;
   badge.textContent = text;
   imageBox.append(badge);
+}
+
+// Card prices: "₱ 1,299", or "₱ 1,299.50" when there are centavos.
+function cardPrice(price) {
+  const decimals = Number.isInteger(price) ? 0 : 2;
+  return `₱ ${price.toLocaleString("en-PH", { minimumFractionDigits: decimals, maximumFractionDigits: 2 })}`;
+}
+
+// A product card like the ones written in the home page's HTML.
+function createProductCard(product) {
+  const card = document.createElement("article");
+  card.className = "product";
+  card.dataset.productId = String(product.id);
+  card.dataset.category = product.category;
+
+  const imageBox = document.createElement("div");
+  imageBox.className = "product-image";
+  const image = document.createElement("img");
+  image.src = imageUrl(getProductImage(product.id));
+  image.alt = product.name;
+  imageBox.append(image);
+
+  const details = document.createElement("div");
+  const name = document.createElement("p");
+  name.className = "product-name";
+  name.textContent = product.name;
+  const price = document.createElement("p");
+  price.className = "product-price";
+  price.textContent = cardPrice(product.price);
+  details.append(name, price);
+
+  const addButton = document.createElement("button");
+  addButton.className = "add-cart";
+  addButton.setAttribute("aria-label", `Add ${product.name} to cart`);
+  const cartIcon = document.createElement("img");
+  cartIcon.src = `${SITE_ROOT}assets/icons/cart.svg`;
+  cartIcon.alt = "";
+  addButton.append(cartIcon);
+
+  const info = document.createElement("div");
+  info.className = "product-info";
+  info.append(details, addButton);
+  card.append(imageBox, info);
+  return card;
 }
 
 function setupProductCards() {
@@ -311,6 +381,17 @@ function setupProductCards() {
     imageBox.append(heartButton);
 
     if (!product) return;
+    // Cards written in the HTML show the name, price and photo saved on the admin page.
+    const nameText = card.querySelector(".product-name");
+    const priceText = card.querySelector(".product-price");
+    const photo = imageBox.querySelector("img");
+    const photoPath = imageUrl(getProductImage(productId));
+    if (nameText) nameText.textContent = product.name;
+    if (priceText) priceText.textContent = cardPrice(product.price);
+    if (photo && photoPath && photo.getAttribute("src") !== photoPath) photo.src = photoPath;
+    if (photo) photo.alt = product.name;
+    card.querySelector(".add-cart")?.setAttribute("aria-label", `Add ${product.name} to cart`);
+
     card.classList.toggle("is-sold-out", product.stock === 0);
 
     if (product.stock === 0) {
@@ -319,6 +400,17 @@ function setupProductCards() {
       addStockBadge(imageBox, `Only ${product.stock} left`, "stock-badge-low");
     }
   });
+}
+
+// ---------- Products added on the admin page ----------
+// The home page's cards are written in its HTML, so products added later go at the
+// front of New Arrivals, newest first.
+const newArrivalsGrid = document.querySelector(".new-arrivals .products");
+if (newArrivalsGrid) {
+  const addedProducts = getProducts()
+    .filter((product) => !product.archived && !defaultProducts.some((item) => item.id === product.id))
+    .sort((left, right) => right.id - left.id);
+  newArrivalsGrid.prepend(...addedProducts.map(createProductCard));
 }
 
 // ---------- Hide archived products on the home page ----------

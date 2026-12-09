@@ -11,13 +11,26 @@ CREATE TABLE IF NOT EXISTS users (
   created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Columns added after the first version are also added to existing tables by upgradeTables() in db.js.
 CREATE TABLE IF NOT EXISTS products (
-  id          INT PRIMARY KEY,
-  name        VARCHAR(120) NOT NULL,
-  category    ENUM('tops', 'bottoms', 'outerwear') NOT NULL,
-  price       DECIMAL(10, 2) NOT NULL,
-  archived    BOOLEAN  NOT NULL DEFAULT FALSE,
-  archived_at DATETIME NULL
+  id            INT PRIMARY KEY,
+  name          VARCHAR(120) NOT NULL,
+  category      ENUM('tops', 'bottoms', 'outerwear') NOT NULL,
+  price         DECIMAL(10, 2) NOT NULL,
+  description   VARCHAR(500) NOT NULL DEFAULT '',
+  -- When the photo was last uploaded on the admin page (in milliseconds), or NULL for the photo in
+  -- frontend/assets. It is part of the photo's address, so a new photo never shows as the old one.
+  photo_version BIGINT NULL,
+  archived      BOOLEAN  NOT NULL DEFAULT FALSE,
+  archived_at   DATETIME NULL
+);
+
+-- Photos uploaded on the admin page. Only the photo address (GET /api/product-images/:id) reads them.
+CREATE TABLE IF NOT EXISTS product_images (
+  product_id INT PRIMARY KEY,
+  mime       VARCHAR(30) NOT NULL,
+  data       MEDIUMBLOB  NOT NULL,
+  FOREIGN KEY (product_id) REFERENCES products(id) ON DELETE CASCADE
 );
 
 -- Stock is kept per size; a product's total stock is the sum of its rows.
@@ -98,7 +111,8 @@ CREATE TABLE IF NOT EXISTS design_submissions (
   title       VARCHAR(120)  NOT NULL,
   design_url  VARCHAR(500)  NOT NULL DEFAULT '',
   description VARCHAR(1000) NOT NULL,
-  status      ENUM('New', 'Reviewed') NOT NULL DEFAULT 'New',
+  -- Accepted: URBN will buy and produce the design. Declined: it will not.
+  status      ENUM('New', 'Reviewed', 'Accepted', 'Declined') NOT NULL DEFAULT 'New',
   created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

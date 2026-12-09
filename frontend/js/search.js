@@ -5,8 +5,6 @@ const SEARCH_WORDS = {
   bottoms: "bottom pants pant trousers jeans",
   outerwear: "jacket jackets coat outer"
 };
-// Names used on the home page cards, so searching them also works.
-const SEARCH_ALIASES = { 0: "stay gold", 1: "urban graffiti crop", 2: "acid wash graphic top" };
 
 // Every word typed must appear somewhere in the product's name or type.
 function searchCatalog(query) {
@@ -15,9 +13,7 @@ function searchCatalog(query) {
 
   return getProducts().filter((product) => {
     if (product.archived) return false;
-    const text = [
-      product.name, product.category, SEARCH_WORDS[product.category], SEARCH_ALIASES[product.id]
-    ].join(" ").toLowerCase();
+    const text = [product.name, product.category, SEARCH_WORDS[product.category]].join(" ").toLowerCase();
     return words.every((word) => text.includes(word));
   });
 }

@@ -199,7 +199,7 @@ const recentlyViewedList = document.getElementById("recent-list");
 function renderRecentlyViewed() {
   if (!recentlyViewedSection) return;
 
-  const items = getRecentlyViewed();
+  const items = getRecentlyViewed().map(withCurrentDetails);
   recentlyViewedSection.hidden = items.length === 0;
 
   recentlyViewedList.replaceChildren(...items.map((item) => {
@@ -207,17 +207,18 @@ function renderRecentlyViewed() {
     const button = document.createElement("button");
     button.type = "button";
     button.className = "recent-item";
-    button.addEventListener("click", () => openProductModal(item.id, item.name));
+    button.addEventListener("click", () => openProductModal(item.id));
 
     const image = document.createElement("img");
-    image.src = item.image;
+    image.src = imageUrl(item.image);
     image.alt = "";
     const name = document.createElement("span");
     name.className = "recent-name";
     name.textContent = item.name;
     const price = document.createElement("span");
     price.className = "recent-price";
-    price.textContent = item.price;
+    // Older saves kept the price as text such as "₱ 1,299".
+    price.textContent = typeof item.price === "number" ? cardPrice(item.price) : item.price;
 
     button.append(image, name, price);
     listItem.append(button);

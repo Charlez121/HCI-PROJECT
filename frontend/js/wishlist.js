@@ -2,7 +2,7 @@
 const wishlistList = document.getElementById("wishlist-items");
 
 function renderWishlist() {
-  const items = getWishlist();
+  const items = getWishlist().map(withCurrentDetails);
   wishlistList.replaceChildren();
 
   if (items.length === 0) {
@@ -31,7 +31,7 @@ function renderWishlist() {
     );
 
     const addButton = createElement("button", "cart-remove", "Choose size");
-    addButton.addEventListener("click", () => openProductModal(item.id, item.name));
+    addButton.addEventListener("click", () => openProductModal(item.id));
     const removeButton = createElement("button", "cart-remove", "Remove");
     removeButton.addEventListener("click", () => removeFromWishlist(item.id));
 

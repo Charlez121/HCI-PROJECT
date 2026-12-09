@@ -87,7 +87,7 @@
     return button;
   }
 
-  window.openProductModal = (productId, shownName) => {
+  window.openProductModal = (productId) => {
     const product = getProducts().find((item) => item.id === productId);
     if (!product || product.archived) {
       showToast("Sorry, this item is no longer available", null);
@@ -95,7 +95,7 @@
     }
 
     if (modal.hidden) opener = document.activeElement;
-    current = { id: productId, name: shownName || product.name, size: "", qty: 1 };
+    current = { id: productId, name: product.name, size: "", qty: 1 };
 
     $("modal-image").src = imageUrl(getProductImage(productId));
     $("modal-image").alt = current.name;
@@ -122,7 +122,7 @@
     $("modal-add").textContent = product.stock === 0 ? "Sold out" : "Add to cart";
 
     fillSizeGuide(productId, "");
-    rememberViewedProduct(productId, current.name);
+    rememberViewedProduct(productId);
     renderReviews($("modal-reviews"), productId);
     draw();
 
@@ -200,7 +200,7 @@
   // A product card, or its cart button, opens the pop-up.
   // Listening on the grid also covers cards that category.js adds later.
   function openFromCard(card) {
-    openProductModal(Number(card.dataset.productId), card.querySelector(".product-name").textContent);
+    openProductModal(Number(card.dataset.productId));
   }
 
   document.querySelectorAll(".products").forEach((list) => {

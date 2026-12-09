@@ -16,8 +16,8 @@ function createElement(tagName, className = "", text = "") {
   return element;
 }
 
-// A small photo beside the product name
-function productLabel(productId, text) {
+// A small photo beside the product name, with an optional grey line under the name
+function productLabel(productId, text, detail = "") {
   const label = createElement("div", "admin-product");
   const path = getProductImage(Number(productId));
   if (path) {
@@ -26,13 +26,19 @@ function productLabel(productId, text) {
     image.alt = "";
     label.append(image);
   }
-  label.append(createElement("span", "", text));
+  if (detail) {
+    const lines = createElement("div", "admin-product-lines");
+    lines.append(createElement("div", "", text), createElement("div", "admin-sub admin-category", detail));
+    label.append(lines);
+  } else {
+    label.append(createElement("span", "", text));
+  }
   return label;
 }
 
-function productCell(product) {
+function productCell(product, detail = "") {
   const cell = createElement("td");
-  cell.append(productLabel(product.id, product.name));
+  cell.append(productLabel(product.id, product.name, detail));
   return cell;
 }
 
@@ -60,7 +66,8 @@ async function openDashboard() {
 }
 
 // Runs an admin change on the server, puts what it sends back into the page and redraws.
-async function adminChange(path, method, body) {
+// Problems are shown at the top of the page, or with showError (the product form shows its own).
+async function adminChange(path, method, body, showError = showMessage) {
   try {
     const result = await api(path, { method, body });
     ADMIN_DATA_KEYS.forEach((key) => {
@@ -69,7 +76,7 @@ async function adminChange(path, method, body) {
     renderDashboard();
     return result;
   } catch (error) {
-    showMessage(error.message);
+    showError(error.message);
     return null;
   }
 }
@@ -218,7 +225,7 @@ function renderSummary(orders, products) {
     ? `${(reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length).toFixed(1)} ★`
     : "No reviews";
   document.getElementById("new-designs-count").textContent =
-    getDesignSubmissions().filter((submission) => submission.status !== "Reviewed").length;
+    getDesignSubmissions().filter((submission) => submission.status === "New").length;
   document.getElementById("newsletter-count").textContent = (URBN.newsletter || []).length;
 
   const alertBox = document.getElementById("low-stock-alert");
@@ -401,20 +408,12 @@ function renderStockTable(products) {
   tableBody.replaceChildren();
 
   if (activeProducts.length === 0) {
-    tableBody.append(emptyRow("No products on sale.", 7));
+    tableBody.append(emptyRow("No products on sale.", 5));
     return;
   }
 
-  // Every size used by any product, in order, so each size keeps its own column in every row.
-  const allSizes = [];
-  activeProducts.forEach((product) => getProductSizes(product.id).forEach((size) => {
-    if (!allSizes.includes(size)) allSizes.push(size);
-  }));
-
   activeProducts.forEach((product) => {
     const status = stockStatus(product.stock);
-    const statusCell = createElement("td");
-    statusCell.append(createElement("span", `status ${status.css}`, status.label));
 
     // One small box per size: the size on top, the count underneath.
     const inputs = getProductSizes(product.id).map((size) => {
@@ -430,18 +429,22 @@ function renderStockTable(products) {
       return input;
     });
 
+    // The product's own sizes, starting from the left (the plus-size cut starts at L).
     const sizeGrid = createElement("div", "size-stock-grid");
-    sizeGrid.style.gridTemplateColumns = `repeat(${allSizes.length}, 52px)`;
     inputs.forEach((input) => {
       const cell = createElement("label", "size-stock");
-      cell.style.gridColumn = allSizes.indexOf(input.dataset.size) + 1;
       cell.append(createElement("span", "size-stock-label", input.dataset.size), input);
       sizeGrid.append(cell);
     });
     const sizeCell = createElement("td");
     sizeCell.append(sizeGrid);
 
-    const totalCell = createElement("td", "stock-total", product.stock);
+    // The total pieces, with the stock status under it
+    const totalNumber = createElement("span", "stock-total", product.stock);
+    const totalStack = createElement("div", "stock-summary");
+    totalStack.append(totalNumber, createElement("span", `status ${status.css}`, status.label));
+    const totalCell = createElement("td");
+    totalCell.append(totalStack);
 
     const saveButton = createElement("button", "admin-btn admin-btn-primary", "Save");
     saveButton.disabled = true;
@@ -455,7 +458,7 @@ function renderStockTable(products) {
         input.classList.toggle("is-changed", input.value !== input.dataset.saved);
         if (Number.isFinite(count)) total += count;
       });
-      totalCell.textContent = total;
+      totalNumber.textContent = total;
       saveButton.disabled = inputs.every((input) => input.value === input.dataset.saved);
     };
     inputs.forEach((input) => {
@@ -469,22 +472,23 @@ function renderStockTable(products) {
     saveButton.addEventListener("click", () => updateStock(product.id,
       Object.fromEntries(inputs.map((input) =>
         [input.dataset.size, input.value === "" ? NaN : Number(input.value)]))));
+    const editButton = createElement("button", "admin-btn", "Edit");
+    editButton.setAttribute("aria-label", `Edit ${product.name}`);
+    editButton.addEventListener("click", () => openProductForm(product));
     const archiveButton = createElement("button", "admin-btn admin-btn-danger", "Archive");
     archiveButton.addEventListener("click", () => archiveProduct(product));
 
     const actionsCell = createElement("td");
     const actions = createElement("div", "admin-actions");
-    actions.append(saveButton, archiveButton);
+    actions.append(saveButton, editButton, archiveButton);
     actionsCell.append(actions);
 
     const row = createElement("tr");
     row.append(
-      productCell(product),
-      createElement("td", "admin-category", product.category),
+      productCell(product, product.category),
       createElement("td", "", peso(product.price)),
       sizeCell,
       totalCell,
-      statusCell,
       actionsCell
     );
     tableBody.append(row);
@@ -518,6 +522,13 @@ function renderArchiveTable(products) {
     tableBody.append(row);
   });
 }
+
+const DESIGN_STATUS_STYLES = {
+  New: "status-low",
+  Reviewed: "status-progress",
+  Accepted: "status-ok",
+  Declined: "status-out"
+};
 
 function renderDesignSubmissions() {
   const tableBody = document.getElementById("design-submissions-body");
@@ -566,18 +577,19 @@ function renderDesignSubmissions() {
     const dateText = Number.isNaN(submittedDate.getTime())
       ? "Unknown"
       : submittedDate.toLocaleDateString();
-    const status = submission.status === "Reviewed" ? "Reviewed" : "New";
+    const status = DESIGN_STATUS_STYLES[submission.status] ? submission.status : "New";
     const statusCell = createElement("td");
-    statusCell.append(createElement(
-      "span",
-      status === "New" ? "status status-low" : "status status-ok",
-      status
-    ));
+    statusCell.append(createElement("span", `status ${DESIGN_STATUS_STYLES[status]}`, status));
     const actionCell = createElement("td");
-    if (status === "New") {
-      const reviewButton = createElement("button", "admin-btn", "Mark reviewed");
-      reviewButton.addEventListener("click", () => markDesignSubmissionReviewed(submission.id));
-      actionCell.append(reviewButton);
+    // Designs still waiting for the seller's decision ("Reviewed" is from before Accept and Decline existed)
+    if (status === "New" || status === "Reviewed") {
+      const acceptButton = createElement("button", "admin-btn admin-btn-primary", "Accept");
+      acceptButton.addEventListener("click", () => decideDesign(submission, "Accepted"));
+      const declineButton = createElement("button", "admin-btn admin-btn-danger", "Decline");
+      declineButton.addEventListener("click", () => decideDesign(submission, "Declined"));
+      const actions = createElement("div", "admin-actions");
+      actions.append(acceptButton, declineButton);
+      actionCell.append(actions);
     } else {
       actionCell.textContent = "—";
     }
@@ -686,10 +698,17 @@ async function removeNewsletterSignup(emailAddress) {
   }
 }
 
-async function markDesignSubmissionReviewed(submissionId) {
-  const submission = getDesignSubmissions().find((item) => String(item.id) === String(submissionId));
-  if (await adminChange(`admin/design-submissions/${submissionId}`, "PATCH")) {
-    showMessage(`"${submission?.title || "Design"}" marked reviewed.`);
+// Accepted: URBN will buy the design and produce it. Declined: it will not.
+async function decideDesign(submission, status) {
+  const accepting = status === "Accepted";
+  const question = accepting
+    ? `Accept "${submission.title}" by ${submission.name}? This means URBN will buy and produce this design.`
+    : `Decline "${submission.title}" by ${submission.name}?`;
+  if (!confirm(question)) return;
+  if (await adminChange(`admin/design-submissions/${submission.id}`, "PATCH", { status })) {
+    showMessage(accepting
+      ? `"${submission.title}" was accepted. Email ${submission.email} to arrange buying the design.`
+      : `"${submission.title}" was declined.`);
   }
 }
 
@@ -734,7 +753,7 @@ async function loadDemoData() {
 
 async function resetShopData() {
   const confirmed = confirm(
-    "Reset shop data? This clears all orders, stock changes and saved addresses, plus this browser's wishlist and cart. Customer accounts and reviews will be kept."
+    "Reset shop data? This clears all orders and saved addresses, puts the 15 starting products back as they were, and empties this browser's wishlist and cart. Customer accounts, reviews and products you added will be kept."
   );
   if (!confirmed) return;
 
@@ -744,6 +763,182 @@ async function resetShopData() {
   }
 }
 
+// ---------- Add or edit a product ----------
+const productDialog = document.getElementById("product-dialog");
+const productForm = document.getElementById("product-form");
+const productFormError = document.getElementById("product-form-error");
+const productSaveButton = document.getElementById("product-save");
+const productFields = {
+  name: document.getElementById("product-name"),
+  category: document.getElementById("product-category"),
+  price: document.getElementById("product-price"),
+  description: document.getElementById("product-description")
+};
+const photoInput = document.getElementById("product-photo");
+const photoPreview = document.getElementById("product-photo-preview");
+let editingProduct = null; // the product being edited, or null while adding one
+let chosenPhoto = null;    // the photo picked in the form, made small, as a JPEG data URL
+
+const showProductFormError = (text) => { productFormError.textContent = text; };
+
+function showPhotoPreview(source, description) {
+  photoPreview.hidden = !source;
+  if (source) photoPreview.src = source;
+  else photoPreview.removeAttribute("src");
+  photoPreview.alt = source ? description : "";
+}
+
+// The photo the form starts with: the product's current one, or none for a new product.
+function showCurrentPhoto() {
+  const current = editingProduct ? getProductImage(editingProduct.id) : "";
+  showPhotoPreview(current ? imageUrl(current) : "", "Current photo");
+}
+
+// Makes a photo at most 1000 pixels on its longest side and saves it as a JPEG,
+// so it uploads quickly and stays small in the database.
+function shrinkPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const address = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(address);
+      const scale = Math.min(1, 1000 / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext("2d");
+      context.fillStyle = "#fff"; // see-through parts of a PNG become white
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL("image/jpeg", 0.85));
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(address);
+      reject(new Error("That file could not be opened as a photo. Please choose a JPG, PNG or WebP image."));
+    };
+    image.src = address;
+  });
+}
+
+// One box per size for a new product; numbers already typed stay when the category changes.
+function drawStockInputs(category) {
+  const grid = document.getElementById("product-stock");
+  const typed = Object.fromEntries([...grid.querySelectorAll("input")].map((input) => [input.dataset.size, input.value]));
+  const sizes = sizesForCategory(category);
+  grid.replaceChildren(...sizes.map((size) => {
+    const input = createElement("input", "stock-input");
+    input.type = "number";
+    input.min = "0";
+    input.step = "1";
+    input.inputMode = "numeric";
+    input.value = typed[size] ?? "0";
+    input.dataset.size = size;
+    input.setAttribute("aria-label", `Size ${size} stock`);
+    const cell = createElement("label", "size-stock");
+    cell.append(createElement("span", "size-stock-label", size), input);
+    return cell;
+  }));
+}
+
+function openProductForm(product = null) {
+  editingProduct = product;
+  chosenPhoto = null;
+  productForm.reset();
+  productFormError.textContent = "";
+  document.getElementById("product-dialog-title").textContent = product ? "Edit product" : "Add product";
+  productSaveButton.textContent = product ? "Save changes" : "Add product";
+  document.getElementById("product-photo-note").textContent = product
+    ? "Choose a new photo only if you want to replace this one."
+    : "JPG, PNG or WebP. Big photos are made smaller before they are saved.";
+
+  // An existing product's stock is changed in the table, so only a new product asks for it here.
+  document.getElementById("product-stock-field").hidden = Boolean(product);
+  document.getElementById("product-stock").replaceChildren();
+  if (product) {
+    productFields.name.value = product.name;
+    productFields.category.value = product.category;
+    productFields.price.value = product.price;
+    productFields.description.value = getProductDescription(product.id);
+  } else {
+    drawStockInputs(productFields.category.value);
+  }
+  showCurrentPhoto();
+  productDialog.showModal();
+  productFields.name.focus();
+}
+
+photoInput.addEventListener("change", async () => {
+  productFormError.textContent = "";
+  chosenPhoto = null;
+  const file = photoInput.files[0];
+  if (!file) {
+    showCurrentPhoto();
+    return;
+  }
+  productSaveButton.disabled = true;
+  try {
+    chosenPhoto = await shrinkPhoto(file);
+    showPhotoPreview(chosenPhoto, "New photo");
+  } catch (error) {
+    photoInput.value = "";
+    showCurrentPhoto();
+    productFormError.textContent = error.message;
+  }
+  productSaveButton.disabled = false;
+});
+
+productFields.category.addEventListener("change", () => {
+  if (!editingProduct) drawStockInputs(productFields.category.value);
+});
+
+productForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  productFormError.textContent = "";
+  const body = {
+    name: productFields.name.value.trim(),
+    category: productFields.category.value,
+    price: Number(productFields.price.value),
+    description: productFields.description.value.trim()
+  };
+
+  // The server checks all of this too; checking here first shows mistakes before anything is sent.
+  let problem = "";
+  if (!body.name) problem = "Please fill in the product name.";
+  else if (productFields.price.value === "" || !(body.price >= 1 && body.price <= 1000000)) {
+    problem = "Enter a price from ₱1 to ₱1,000,000.";
+  } else if (!body.description) problem = "Please fill in the description.";
+  else if (!editingProduct && !chosenPhoto) problem = "Please choose a photo.";
+  else if (!editingProduct) {
+    body.sizeStock = Object.fromEntries([...document.querySelectorAll("#product-stock input")]
+      .map((input) => [input.dataset.size, input.value === "" ? NaN : Number(input.value)]));
+    const counts = Object.values(body.sizeStock);
+    if (counts.some((count) => !Number.isInteger(count) || count < 0)) {
+      problem = "Stock must be a whole number greater than or equal to zero.";
+    } else if (counts.every((count) => count === 0)) {
+      problem = "Add at least one piece of stock so the product can go on sale.";
+    }
+  }
+  if (problem) {
+    productFormError.textContent = problem;
+    return;
+  }
+  if (chosenPhoto) body.photo = chosenPhoto;
+
+  const editing = editingProduct;
+  productSaveButton.disabled = true;
+  productSaveButton.textContent = "Saving…";
+  const result = editing
+    ? await adminChange(`admin/products/${editing.id}`, "PATCH", body, showProductFormError)
+    : await adminChange("admin/products", "POST", body, showProductFormError);
+  productSaveButton.disabled = false;
+  productSaveButton.textContent = editing ? "Save changes" : "Add product";
+  if (!result) return;
+  productDialog.close();
+  showMessage(editing ? `${body.name} was updated.` : `${body.name} was added to the shop.`);
+});
+
+document.getElementById("product-cancel").addEventListener("click", () => productDialog.close());
+document.getElementById("add-product").addEventListener("click", () => openProductForm());
 document.getElementById("load-demo").addEventListener("click", loadDemoData);
 document.getElementById("reset-shop").addEventListener("click", resetShopData);
 

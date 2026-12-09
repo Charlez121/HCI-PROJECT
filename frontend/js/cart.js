@@ -2,7 +2,7 @@
 // A cart line is one product + size. Lines saved with the old color option are combined.
 function getCart() {
   const lines = [];
-  (JSON.parse(localStorage.getItem("cart")) || []).forEach(({ color, ...item }) => {
+  (JSON.parse(localStorage.getItem("cart")) || []).map(withCurrentDetails).forEach(({ color, ...item }) => {
     item.size = item.size || "";
     const twin = lines.find((line) => line.id === item.id && line.size === item.size);
     if (twin) twin.qty += item.qty;
@@ -28,7 +28,7 @@ function stockForSize(productId, size) {
 }
 
 // The one way anything gets into the cart. Same product and size share a line.
-function addToCart({ id, name, size, qty }) {
+function addToCart({ id, size, qty }) {
   const product = getProducts().find((item) => item.id === id);
   if (!product || product.archived) return { ok: false, message: "This item is no longer available." };
   if (!getProductSizes(id).includes(size)) return { ok: false, message: "Please choose a size." };
@@ -45,7 +45,7 @@ function addToCart({ id, name, size, qty }) {
 
   const existing = cartItems.find((item) => item.id === id && item.size === size);
   if (existing) existing.qty += qty;
-  else cartItems.push({ id, name, price: product.price, image: getProductImage(id), size, qty });
+  else cartItems.push({ id, name: product.name, price: product.price, image: getProductImage(id), size, qty });
   saveCart(cartItems);
   return { ok: true };
 }

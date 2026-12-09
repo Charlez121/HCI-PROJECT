@@ -387,9 +387,9 @@
 }
 
 /* ---------- Stock per size ---------- */
-/* Five fixed columns so the same size lines up in every row */
-.size-stock-grid { display: grid; grid-template-columns: repeat(5, 52px); gap: 6px; }
-.size-stock { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+/* Each product's own sizes in a row from the left; every box shows its size above it */
+.size-stock-grid { display: flex; gap: 6px; }
+.size-stock { display: flex; flex: 0 0 44px; flex-direction: column; align-items: center; gap: 4px; }
 .size-stock-label { color: var(--color-muted); font-size: 11px; font-weight: 600; letter-spacing: 0.04em; }
 .size-stock .stock-input {
   width: 100%;
@@ -405,6 +405,9 @@
 .size-stock .stock-input.is-empty { color: #b3261e; background: #fdecea; border-color: #f3c1bc; }
 .size-stock .stock-input.is-changed { border-color: var(--color-text); font-weight: 600; }
 .stock-total { font-weight: 600; font-variant-numeric: tabular-nums; }
+.stock-summary { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+/* Long product names may wrap onto a second line so the table fits without scrolling sideways */
+.admin-product-lines { min-width: 140px; white-space: normal; line-height: 1.35; }
 .admin-category { text-transform: capitalize; }
 .admin-btn-primary { color: #fff; background: var(--color-text); border-color: var(--color-text); }
 .admin-btn-primary:hover { background: #333; }
@@ -413,6 +416,54 @@
 .admin-product { display: flex; align-items: center; gap: 10px; }
 .admin-product + .admin-product { margin-top: 8px; }
 .admin-thumb { flex-shrink: 0; width: 44px; height: 44px; border: 1px solid #ececec; border-radius: 6px; background: #fff; object-fit: cover; }
+
+
+/* ---------- Add / edit product form ---------- */
+.admin-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.admin-panel-head h2 { margin-bottom: 0; }
+.admin-dialog {
+  width: min(620px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  margin: auto;
+  padding: 28px;
+  border: 0;
+  border-radius: 14px;
+  box-shadow: 0 30px 60px rgba(0, 0, 0, 0.25);
+}
+.admin-dialog::backdrop { background: rgba(17, 17, 17, 0.45); }
+.admin-dialog h2 { margin-bottom: 20px; font-size: 22px; letter-spacing: -0.03em; }
+.admin-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.admin-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.admin-field-wide { grid-column: 1 / -1; }
+.admin-field label,
+.admin-field legend { padding: 0; font-size: 13px; font-weight: 500; }
+.admin-field legend { margin-bottom: 6px; }
+.admin-field > input,
+.admin-field > select,
+.admin-field > textarea {
+  width: 100%;
+  height: 42px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: #fff;
+}
+.admin-field > textarea { height: auto; padding: 10px 12px; line-height: 1.5; resize: vertical; }
+.admin-field > input:focus-visible,
+.admin-field > select:focus-visible,
+.admin-field > textarea:focus-visible { outline: 2px solid var(--color-text); outline-offset: 1px; }
+.admin-photo { display: flex; align-items: center; gap: 14px; }
+.admin-photo img { flex-shrink: 0; width: 72px; height: 72px; border: 1px solid #ececec; border-radius: 8px; object-fit: cover; }
+.admin-photo input { max-width: 100%; font-size: 13px; }
+.admin-photo .admin-sub { margin-top: 6px; }
+.admin-dialog-actions { justify-content: flex-end; margin-top: 4px; }
+
+@media (max-width: 600px) {
+  .admin-dialog { padding: 22px; }
+  .admin-form-grid { grid-template-columns: 1fr; }
+}
 
 
 /* ---------- Sign-in card ---------- */

@@ -3,17 +3,13 @@ const searchQuery = (pageParams.get("q") || "").trim();
 const requestedCategory = pageParams.get("category");
 const categoryTitles = { tops: "TOPS", bottoms: "BOTTOMS", outerwear: "OUTERWEAR" };
 
-function toCatalogProduct(product) {
-  return { ...product, image: getProductImage(product.id), alt: product.name };
-}
-
 let category = null;
 if (searchQuery) {
-  category = { title: "SEARCH RESULTS", products: searchCatalog(searchQuery).map(toCatalogProduct) };
+  category = { title: "SEARCH RESULTS", products: searchCatalog(searchQuery) };
 } else if (Object.prototype.hasOwnProperty.call(categoryTitles, requestedCategory)) {
   category = {
     title: categoryTitles[requestedCategory],
-    products: getProducts().filter((product) => product.category === requestedCategory).map(toCatalogProduct)
+    products: getProducts().filter((product) => product.category === requestedCategory)
   };
 }
 
@@ -36,44 +32,6 @@ navigationLinks.forEach((link) => {
   });
 });
 
-function createCategoryProduct(product) {
-  const card = document.createElement("article");
-  card.className = "product";
-  card.dataset.productId = String(product.id);
-
-  const imageContainer = document.createElement("div");
-  imageContainer.className = "product-image";
-
-  const image = document.createElement("img");
-  image.src = product.image;
-  image.alt = product.alt;
-  imageContainer.append(image);
-
-  const info = document.createElement("div");
-  info.className = "product-info";
-
-  const details = document.createElement("div");
-  const name = document.createElement("p");
-  name.className = "product-name";
-  name.textContent = product.name;
-  const price = document.createElement("p");
-  price.className = "product-price";
-  price.textContent = `₱ ${product.price.toLocaleString("en-PH")}`;
-  details.append(name, price);
-
-  const addButton = document.createElement("button");
-  addButton.className = "add-cart";
-  addButton.setAttribute("aria-label", `Add ${product.name} to cart`);
-  const cartIcon = document.createElement("img");
-  cartIcon.src = "assets/icons/cart.svg";
-  cartIcon.alt = "";
-  addButton.append(cartIcon);
-
-  info.append(details, addButton);
-  card.append(imageContainer, info);
-  return card;
-}
-
 const productsOnSale = category ? category.products.filter((product) => {
   const saved = getProducts().find((savedProduct) => savedProduct.id === product.id);
   return !saved || !saved.archived;
@@ -83,7 +41,7 @@ if (category) {
   document.title = `URBN | ${category.title}`;
   categoryTitle.textContent = category.title;
   categoryScrollLabel.textContent = category.title;
-  categoryProducts.replaceChildren(...productsOnSale.map(createCategoryProduct));
+  categoryProducts.replaceChildren(...productsOnSale.map(createProductCard));
   setupProductCards();
   if (searchQuery) document.querySelector(".search-input").value = searchQuery;
   if (searchQuery && productsOnSale.length) {
