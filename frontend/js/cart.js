@@ -370,7 +370,7 @@ function renderCart() {
 
   const emptyMessage = createElement("p", "cart-empty", "Your cart is empty. ");
   const shopLink = createElement("a", "empty-cta", "Browse new arrivals →");
-  shopLink.href = "../HCIPROJECT.html#newarrivals";
+  shopLink.href = "../streetwear#newarrivals";
   emptyMessage.append(shopLink);
   cartList.replaceChildren(emptyMessage);
 }

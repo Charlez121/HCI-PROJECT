@@ -8,7 +8,11 @@
       "excludeFiles": "frontend/**"
     }
   },
+  "redirects": [
+    { "source": "/HCIPROJECT.html", "destination": "/streetwear", "permanent": false }
+  ],
   "rewrites": [
+    { "source": "/streetwear", "destination": "/streetwear.html" },
     { "source": "/api/:path*", "destination": "/api" }
   ],
   "headers": [
