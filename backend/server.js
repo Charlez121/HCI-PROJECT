@@ -213,7 +213,9 @@ async function loadOrders(userId) {
     subtotal: order.subtotal,
     deliveryFee: order.delivery_fee,
     total: order.total,
-    status: order.status
+    status: order.status,
+    cancelReason: order.cancel_reason || "",
+    cancelledAt: order.cancelled_at ? order.cancelled_at.toISOString() : null
   }));
 }
 
@@ -231,12 +233,13 @@ async function loadReviews(limit = 200) {
   return rows.map((row) => ({ ...row, date: row.date.toISOString() }));
 }
 
-// Customer accounts with how much each one has ordered. Password hashes never leave the server.
+// Customer accounts with how much each one has ordered (cancelled orders not counted).
+// Password hashes never leave the server.
 async function loadCustomers() {
   const [rows] = await pool.query(
     `SELECT u.id, u.email, u.first_name AS firstName, u.last_name AS lastName, u.phone, u.created_at AS joinedAt,
        COUNT(o.id) AS orderCount, COALESCE(SUM(o.total), 0) AS totalSpent
-     FROM users u LEFT JOIN orders o ON o.user_id = u.id
+     FROM users u LEFT JOIN orders o ON o.user_id = u.id AND o.status <> 'Cancelled'
      GROUP BY u.id ORDER BY u.created_at DESC, u.id DESC`);
   return rows.map((row) => ({ ...row, joinedAt: row.joinedAt.toISOString() }));
 }
@@ -478,6 +481,46 @@ app.post("/api/orders", route(async (req, res) => {
   res.status(201).json({ order, products: await loadProducts() });
 }));
 
+// A customer can cancel their own order, with a reason, while it is still Pending.
+// The items go back into stock. Once the seller starts preparing it, it can no longer be cancelled here.
+const NOT_CANCELLABLE = {
+  Preparing: "already being prepared",
+  "Out for delivery": "already out for delivery",
+  Completed: "already completed"
+};
+app.post("/api/orders/:id/cancel", route(async (req, res) => {
+  const user = await requireUser(req, res);
+  if (!user) return;
+  const reason = text(req.body?.reason, 200, "the reason for cancelling");
+  const orderId = String(req.params.id);
+
+  // A refusal is returned rather than thrown, so the answer can also carry the latest
+  // orders and the account page can show the order's real status.
+  const refusal = await inTransaction(async (connection) => {
+    // FOR UPDATE: the seller cannot move this order to Preparing while it is being cancelled.
+    const [[order]] = await connection.query(
+      "SELECT status FROM orders WHERE id = ? AND user_id = ? FOR UPDATE", [orderId, user.id]);
+    if (!order) return { status: 404, error: "That order could not be found." };
+    if (order.status === "Cancelled") return { status: 400, error: "This order is already cancelled." };
+    if (order.status !== "Pending") {
+      return { status: 400, error: `This order is ${NOT_CANCELLABLE[order.status] || "already on its way"}, so it can no longer be cancelled.` };
+    }
+    const [items] = await connection.query(
+      "SELECT product_id, size, qty FROM order_items WHERE order_id = ?", [orderId]);
+    for (const item of items) {
+      await connection.query("UPDATE product_sizes SET stock = stock + ? WHERE product_id = ? AND size = ?",
+        [item.qty, item.product_id, item.size]);
+    }
+    await connection.query(
+      "UPDATE orders SET status = 'Cancelled', cancel_reason = ?, cancelled_at = CURRENT_TIMESTAMP WHERE id = ?",
+      [reason, orderId]);
+    return null;
+  });
+  const orders = await loadOrders(user.id);
+  if (refusal) return res.status(refusal.status).json({ error: refusal.error, orders });
+  res.json({ orders, products: await loadProducts() });
+}));
+
 // ---------- Reviews, creator designs, newsletter ----------
 app.post("/api/reviews", route(async (req, res) => {
   const user = await currentUser(req);
@@ -606,11 +649,16 @@ app.patch("/api/admin/products/:id", requireAdmin, photoBody, route(async (req, 
 }));
 
 app.patch("/api/admin/orders/:id", requireAdmin, route(async (req, res) => {
-  const [[order]] = await pool.query("SELECT status FROM orders WHERE id = ?", [String(req.params.id)]);
+  const orderId = String(req.params.id);
+  const [[order]] = await pool.query("SELECT status FROM orders WHERE id = ?", [orderId]);
   if (!order) return res.status(404).json({ error: "That order could not be found." });
+  if (order.status === "Cancelled") throw new InputError("This order was cancelled by the customer.");
   const next = ORDER_STEPS[ORDER_STEPS.indexOf(order.status) + 1];
   if (!next) throw new InputError("That order is already completed.");
-  await pool.query("UPDATE orders SET status = ? WHERE id = ?", [next, String(req.params.id)]);
+  // Only if nobody changed it in the meantime, for example the customer cancelling it a moment ago.
+  const [result] = await pool.query("UPDATE orders SET status = ? WHERE id = ? AND status = ?",
+    [next, orderId, order.status]);
+  if (!result.affectedRows) throw new InputError("This order just changed. Reload the page to see its new status.");
   res.json({ status: next, orders: await loadOrders() });
 }));
 

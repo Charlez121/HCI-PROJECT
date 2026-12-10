@@ -113,7 +113,11 @@ async function api(path, { method = "GET", body } = {}) {
   }
   const data = await response.json().catch(() => null);
   if (!data) throw new Error("The server is not running. Start it with “npm start” in the backend folder and open http://localhost:3000.");
-  if (!response.ok) throw new Error(data.error || "Something went wrong. Please try again.");
+  if (!response.ok) {
+    const error = new Error(data.error || "Something went wrong. Please try again.");
+    error.data = data; // anything else the server sent with the error
+    throw error;
+  }
   return data;
 }
 

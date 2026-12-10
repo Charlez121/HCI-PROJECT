@@ -100,6 +100,18 @@ async function upgradeTables(connection) {
     await addColumn("ALTER TABLE products ADD COLUMN photo_version BIGINT NULL AFTER description");
   }
 
+  // Customers can cancel an order while it is Pending, giving a reason.
+  if (!column("orders", "status")?.columnType.includes("'Cancelled'")) {
+    await connection.query(`ALTER TABLE orders
+      MODIFY status ENUM('Pending', 'Preparing', 'Out for delivery', 'Completed', 'Cancelled') NOT NULL DEFAULT 'Pending'`);
+  }
+  if (!column("orders", "cancel_reason")) {
+    await addColumn("ALTER TABLE orders ADD COLUMN cancel_reason VARCHAR(200) NOT NULL DEFAULT '' AFTER status");
+  }
+  if (!column("orders", "cancelled_at")) {
+    await addColumn("ALTER TABLE orders ADD COLUMN cancelled_at DATETIME NULL AFTER cancel_reason");
+  }
+
   if (!column("design_submissions", "status")?.columnType.includes("'Accepted'")) {
     await connection.query(`ALTER TABLE design_submissions
       MODIFY status ENUM('New', 'Reviewed', 'Accepted', 'Declined') NOT NULL DEFAULT 'New'`);

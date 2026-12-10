@@ -54,6 +54,10 @@ function showWelcomePanel() {
   renderAccountAddresses();
 }
 
+function longDate(value) {
+  return new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+}
+
 function renderOrderHistory(email) {
   const orderList = document.getElementById("order-list");
   const orderCount = document.getElementById("order-count");
@@ -81,14 +85,31 @@ function renderOrderHistory(email) {
     const orderHeading = document.createElement("h3");
     orderHeading.textContent = `Order #${order.id}`;
     const orderDate = document.createElement("p");
-    orderDate.textContent = new Date(order.date).toLocaleDateString(undefined, {
-      year: "numeric", month: "long", day: "numeric"
-    });
+    orderDate.textContent = longDate(order.date);
     const itemSummary = document.createElement("p");
     itemSummary.textContent = (Array.isArray(order.items) ? order.items : [])
       .map(describeOrderItem).join(", ");
     const paymentLine = document.createElement("p");
     paymentLine.textContent = order.payment ? `Payment: ${order.payment.method}` : "";
+
+    const orderTotal = document.createElement("strong");
+    orderTotal.className = "order-total";
+    orderTotal.textContent = peso(order.total || 0);
+    orderInfo.append(orderHeading, orderDate, itemSummary, paymentLine);
+    row.append(orderInfo, orderTotal);
+    orderList.append(row);
+
+    // A cancelled order shows when and why instead of the progress steps.
+    if (order.status === "Cancelled") {
+      row.classList.add("is-cancelled");
+      const cancelledLine = document.createElement("p");
+      cancelledLine.className = "order-cancelled";
+      cancelledLine.textContent = order.cancelledAt ? `Cancelled on ${longDate(order.cancelledAt)}` : "Cancelled";
+      const reasonLine = document.createElement("p");
+      reasonLine.textContent = `Reason: ${order.cancelReason || "Not given"}`;
+      orderInfo.append(cancelledLine, reasonLine);
+      return;
+    }
 
     const tracker = document.createElement("ol");
     const status = ORDER_STEPS.includes(order.status) ? order.status : ORDER_STEPS[0];
@@ -105,16 +126,127 @@ function renderOrderHistory(email) {
       }
       tracker.append(stepItem);
     });
+    orderInfo.append(tracker);
 
-    const orderTotal = document.createElement("strong");
-    orderTotal.className = "order-total";
-    orderTotal.textContent = peso(order.total || 0);
-
-    orderInfo.append(orderHeading, orderDate, itemSummary, paymentLine, tracker);
-    row.append(orderInfo, orderTotal);
-    orderList.append(row);
+    // Only a Pending order can be cancelled; after that the seller is already preparing it.
+    if (status === "Pending") {
+      const cancelButton = document.createElement("button");
+      cancelButton.type = "button";
+      cancelButton.className = "account-outline-btn order-cancel-btn";
+      cancelButton.textContent = "Cancel order";
+      cancelButton.setAttribute("aria-label", `Cancel order #${order.id}`);
+      cancelButton.addEventListener("click", () => openCancelDialog(order));
+      orderInfo.append(cancelButton);
+    }
   });
 }
+
+// ---------- Cancelling an order: choose a reason, then confirm ----------
+const cancelDialog = document.getElementById("cancel-dialog");
+const cancelReasonStep = document.getElementById("cancel-step-reason");
+const cancelConfirmStep = document.getElementById("cancel-step-confirm");
+const cancelOtherBox = document.getElementById("cancel-other-box");
+const cancelOtherInput = document.getElementById("cancel-other");
+const cancelReasonError = document.getElementById("cancel-reason-error");
+const cancelError = document.getElementById("cancel-error");
+const cancelConfirmButton = document.getElementById("cancel-confirm");
+const cancelChangeButton = document.getElementById("cancel-back");
+let orderToCancel = null;
+
+function chosenCancelChoice() {
+  return cancelDialog.querySelector('input[name="cancel-reason"]:checked');
+}
+
+function chosenCancelReason() {
+  const choice = chosenCancelChoice();
+  if (!choice) return "";
+  return choice.value === "Other" ? cancelOtherInput.value.trim() : choice.value;
+}
+
+function showCancelStep(step) {
+  cancelReasonStep.hidden = step !== "reason";
+  cancelConfirmStep.hidden = step !== "confirm";
+  document.getElementById(step === "reason" ? "cancel-reason-title" : "cancel-confirm-title").focus();
+}
+
+function openCancelDialog(order) {
+  orderToCancel = order;
+  cancelDialog.querySelectorAll('input[name="cancel-reason"]').forEach((input) => { input.checked = false; });
+  cancelOtherInput.value = "";
+  cancelOtherBox.hidden = true;
+  cancelReasonError.textContent = "";
+  cancelError.textContent = "";
+  cancelConfirmButton.hidden = false;
+  cancelChangeButton.hidden = false;
+  cancelDialog.querySelectorAll("[data-order-number]").forEach((element) => {
+    element.textContent = `#${order.id}`;
+  });
+  cancelDialog.showModal();
+  showCancelStep("reason");
+}
+
+cancelDialog.addEventListener("change", (event) => {
+  if (event.target.name !== "cancel-reason") return;
+  cancelReasonError.textContent = "";
+  cancelOtherBox.hidden = event.target.value !== "Other";
+  if (!cancelOtherBox.hidden) cancelOtherInput.focus();
+});
+
+cancelOtherInput.addEventListener("input", () => { cancelReasonError.textContent = ""; });
+
+document.getElementById("cancel-next").addEventListener("click", () => {
+  const choice = chosenCancelChoice();
+  if (!choice) {
+    cancelReasonError.textContent = "Please choose a reason for cancelling.";
+    return;
+  }
+  if (choice.value === "Other" && !cancelOtherInput.value.trim()) {
+    cancelReasonError.textContent = "Please tell us your reason for cancelling.";
+    cancelOtherInput.focus();
+    return;
+  }
+  document.getElementById("cancel-chosen-reason").textContent = chosenCancelReason();
+  cancelError.textContent = "";
+  showCancelStep("confirm");
+});
+
+cancelChangeButton.addEventListener("click", () => showCancelStep("reason"));
+cancelDialog.querySelectorAll("[data-close-dialog]").forEach((button) => {
+  button.addEventListener("click", () => cancelDialog.close());
+});
+
+cancelConfirmButton.addEventListener("click", async () => {
+  const order = orderToCancel;
+  if (!order) return;
+  cancelConfirmButton.disabled = true;
+  cancelConfirmButton.textContent = "Cancelling…";
+  cancelError.textContent = "";
+  try {
+    const result = await api(`orders/${encodeURIComponent(order.id)}/cancel`, {
+      method: "POST",
+      body: { reason: chosenCancelReason() }
+    });
+    URBN.orders = result.orders;
+    if (result.products) URBN.products = result.products;
+    cancelDialog.close();
+    renderOrderHistory(currentEmail());
+    showToast(`Order #${order.id} was cancelled`, null);
+  } catch (error) {
+    cancelError.textContent = error.message;
+    // The order changed meanwhile (for example, the shop started preparing it), so it can no
+    // longer be cancelled. Show its real status in the list and leave only the way out.
+    if (Array.isArray(error.data?.orders)) {
+      URBN.orders = error.data.orders;
+      renderOrderHistory(currentEmail());
+      cancelConfirmButton.hidden = true;
+      cancelChangeButton.hidden = true;
+      cancelConfirmStep.querySelector("[data-close-dialog]").focus();
+    }
+  } finally {
+    cancelConfirmButton.disabled = false;
+    cancelConfirmButton.textContent = "Yes, cancel order";
+  }
+});
 
 document.getElementById("edit-profile").addEventListener("click", () => {
   profileMessage.textContent = "";

@@ -194,6 +194,48 @@
 
   </main>
 
+  <!-- Cancelling an order: step 1 asks why, step 2 asks "are you sure?" -->
+  <dialog class="cancel-dialog" id="cancel-dialog" aria-labelledby="cancel-reason-title">
+    <div id="cancel-step-reason">
+      <p class="account-eyebrow">CANCEL ORDER <span data-order-number></span></p>
+      <h2 id="cancel-reason-title" tabindex="-1">Why do you want to cancel?</h2>
+      <fieldset class="cancel-reasons">
+        <legend class="visually-hidden">Reason for cancelling</legend>
+        <label><input type="radio" name="cancel-reason" value="I changed my mind"> I changed my mind</label>
+        <label><input type="radio" name="cancel-reason" value="I ordered the wrong size or item"> I ordered the wrong size or item</label>
+        <label><input type="radio" name="cancel-reason" value="I need to change my delivery address"> I need to change my delivery address</label>
+        <label><input type="radio" name="cancel-reason" value="I found a better price somewhere else"> I found a better price somewhere else</label>
+        <label><input type="radio" name="cancel-reason" value="Delivery will take too long"> Delivery will take too long</label>
+        <label><input type="radio" name="cancel-reason" value="Other"> Other reason</label>
+      </fieldset>
+      <div class="cancel-other" id="cancel-other-box" hidden>
+        <label for="cancel-other">Tell us your reason</label>
+        <textarea id="cancel-other" maxlength="200" rows="3"></textarea>
+      </div>
+      <p class="form-error" id="cancel-reason-error" role="alert"></p>
+      <div class="cancel-actions">
+        <button type="button" class="account-outline-btn" data-close-dialog>Keep my order</button>
+        <button type="button" class="account-btn" id="cancel-next">Continue</button>
+      </div>
+    </div>
+
+    <div id="cancel-step-confirm" hidden>
+      <div class="cancel-warning-icon" aria-hidden="true">!</div>
+      <h2 id="cancel-confirm-title" tabindex="-1">Are you sure you want to cancel order <span data-order-number></span>?</h2>
+      <p class="cancel-warning-text">This can't be undone. The items go back on sale, so if you change your mind
+        you will need to place a new order.</p>
+      <div class="cancel-warning-reason">
+        <p>Your reason: <strong id="cancel-chosen-reason"></strong></p>
+        <button type="button" class="cancel-change-reason" id="cancel-back" aria-label="Change reason">Change</button>
+      </div>
+      <p class="form-error" id="cancel-error" role="alert"></p>
+      <div class="cancel-actions">
+        <button type="button" class="account-outline-btn" data-close-dialog>No, keep my order</button>
+        <button type="button" class="cancel-confirm-btn" id="cancel-confirm">Yes, cancel order</button>
+      </div>
+    </div>
+  </dialog>
+
   <script src="../api/bootstrap.js"></script>
   <script src="../js/store.js"></script>
   <script src="../js/cart.js"></script>

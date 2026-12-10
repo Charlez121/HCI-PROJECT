@@ -187,10 +187,12 @@ function getRecentDays(count) {
 
 function renderDashboard() {
   const orders = getOrders();
+  // Cancelled orders are listed under Orders but are not counted as sales.
+  const sales = orders.filter((order) => order.status !== "Cancelled");
   const products = getProducts();
-  renderSummary(orders, products);
-  renderSalesChart(orders);
-  renderBestSellers(orders);
+  renderSummary(sales, products);
+  renderSalesChart(sales);
+  renderBestSellers(sales);
   renderOrders(orders);
   renderStockTable(products);
   renderArchiveTable(products);
@@ -333,7 +335,8 @@ function renderOrders(orders) {
   newestFirst.forEach((order) => {
     const items = getOrderItems(order);
     const shipping = order.shipping;
-    const status = ORDER_STEPS.includes(order.status) ? order.status : ORDER_STEPS[0];
+    const cancelled = order.status === "Cancelled";
+    const status = cancelled || ORDER_STEPS.includes(order.status) ? order.status : ORDER_STEPS[0];
     const customerCell = createElement("td", "admin-wrap-cell");
     customerCell.append(
       createElement("div", "", order.customerName || "Customer"),
@@ -366,7 +369,7 @@ function renderOrders(orders) {
     const dateText = Number.isNaN(date.getTime()) ? "Unknown" : date.toLocaleDateString();
     const actionCell = createElement("td");
     const statusIndex = ORDER_STEPS.indexOf(status);
-    if (statusIndex < ORDER_STEPS.length - 1) {
+    if (!cancelled && statusIndex < ORDER_STEPS.length - 1) {
       const nextStatus = ORDER_STEPS[statusIndex + 1];
       const advanceButton = createElement("button", "admin-btn", `Mark ${nextStatus}`);
       advanceButton.addEventListener("click", () => advanceOrder(order.id));
@@ -376,10 +379,18 @@ function renderOrders(orders) {
     }
 
     const statusCell = createElement("td");
-    const statusClass = status === "Pending" || status === "Completed"
-      ? ""
-      : "status-progress";
+    const statusClass = cancelled ? "status-out"
+      : status === "Pending" || status === "Completed" ? "" : "status-progress";
     statusCell.append(createElement("span", `status ${statusClass}`.trim(), status));
+    // Who cancelled, when, and the reason the customer gave
+    if (cancelled) {
+      statusCell.className = "admin-wrap-cell";
+      statusCell.append(
+        createElement("div", "admin-sub",
+          `By the customer${order.cancelledAt ? ` on ${formatDate(order.cancelledAt)}` : ""}`),
+        createElement("div", "admin-sub", `Reason: ${order.cancelReason || "Not given"}`)
+      );
+    }
 
     const row = createElement("tr");
     row.append(

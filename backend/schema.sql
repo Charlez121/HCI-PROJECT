@@ -59,7 +59,10 @@ CREATE TABLE IF NOT EXISTS orders (
   subtotal         DECIMAL(10, 2) NOT NULL,
   delivery_fee     DECIMAL(10, 2) NOT NULL DEFAULT 0,
   total            DECIMAL(10, 2) NOT NULL,
-  status           ENUM('Pending', 'Preparing', 'Out for delivery', 'Completed') NOT NULL DEFAULT 'Pending',
+  status           ENUM('Pending', 'Preparing', 'Out for delivery', 'Completed', 'Cancelled') NOT NULL DEFAULT 'Pending',
+  -- A customer can cancel while the order is Pending, with a reason.
+  cancel_reason    VARCHAR(200) NOT NULL DEFAULT '',
+  cancelled_at     DATETIME NULL,
   created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 );
