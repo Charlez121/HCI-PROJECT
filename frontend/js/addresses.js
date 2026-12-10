@@ -1,26 +1,12 @@
 // Saved shipping addresses (per account) and the location suggestions for address forms.
 // Load after store.js and autocomplete.js.
 
-// City: [province / region, main postal code]. A starter list, not the whole country.
+// URBN delivers within Quezon City only (the manuscript's scope), so it is the only city offered.
+// City: [province / region, main postal code].
 const PH_CITIES = {
-  "Quezon City": ["Metro Manila", "1100"], "Manila": ["Metro Manila", "1000"],
-  "Makati": ["Metro Manila", "1200"], "Pasay": ["Metro Manila", "1300"],
-  "Caloocan": ["Metro Manila", "1400"], "San Juan": ["Metro Manila", "1500"],
-  "Mandaluyong": ["Metro Manila", "1550"], "Pasig": ["Metro Manila", "1600"],
-  "Taguig": ["Metro Manila", "1630"], "Parañaque": ["Metro Manila", "1700"],
-  "Las Piñas": ["Metro Manila", "1740"], "Muntinlupa": ["Metro Manila", "1770"],
-  "Marikina": ["Metro Manila", "1800"], "Valenzuela": ["Metro Manila", "1440"],
-  "Malabon": ["Metro Manila", "1470"], "Navotas": ["Metro Manila", "1485"],
-  "Antipolo": ["Rizal", "1870"], "Cainta": ["Rizal", "1900"], "Taytay": ["Rizal", "1920"],
-  "San Jose del Monte": ["Bulacan", "3023"], "Meycauayan": ["Bulacan", "3020"], "Malolos": ["Bulacan", "3000"],
-  "Bacoor": ["Cavite", "4102"], "Imus": ["Cavite", "4103"], "Dasmariñas": ["Cavite", "4114"],
-  "San Pedro": ["Laguna", "4023"], "Santa Rosa": ["Laguna", "4026"], "Calamba": ["Laguna", "4027"],
-  "Angeles": ["Pampanga", "2009"], "San Fernando": ["Pampanga", "2000"],
-  "Batangas City": ["Batangas", "4200"], "Lipa": ["Batangas", "4217"],
-  "Baguio": ["Benguet", "2600"], "Cebu City": ["Cebu", "6000"], "Iloilo City": ["Iloilo", "5000"],
-  "Bacolod": ["Negros Occidental", "6100"], "Davao City": ["Davao del Sur", "8000"],
-  "Cagayan de Oro": ["Misamis Oriental", "9000"]
+  "Quezon City": ["Metro Manila", "1100"]
 };
+const ONLY_CITY_MESSAGE = "URBN delivers within Quezon City only. Please choose Quezon City.";
 
 const QC_BARANGAYS = [
   "Bagong Pag-asa", "Bagumbayan", "Bahay Toro", "Batasan Hills", "Central", "Commonwealth", "Culiat",
@@ -65,7 +51,10 @@ function deleteAddress(email, id) {
 function validateAddressFields(fields) {
   const inputs = Object.entries(fields).filter(([key]) => key !== "notes").map(([, input]) => input);
   inputs.forEach((input) => {
-    input.setCustomValidity(input.value && !input.value.trim() ? "Please fill out this field." : "");
+    const otherCity = input === fields.city && input.value.trim()
+      && !PH_CITIES[Object.keys(PH_CITIES).find((city) => city.toLowerCase() === input.value.trim().toLowerCase())];
+    input.setCustomValidity(input.value && !input.value.trim() ? "Please fill out this field."
+      : otherCity ? ONLY_CITY_MESSAGE : "");
     input.oninput = () => input.setCustomValidity("");
   });
   const invalid = inputs.find((input) => !input.checkValidity());
@@ -112,7 +101,11 @@ function renderAddressList(container, addresses, { selectedId, onSelect, onEdit,
 function attachAddressSuggestions(fields, getSaved) {
   const unique = (options) => options.filter((option, index) =>
     option.value && options.findIndex((other) => other.value === option.value) === index);
-  const fromSaved = (key) => getSaved().map((address) => ({ value: address[key], note: "Used before" }));
+  // Only saved addresses in Quezon City are suggested for the barangay and postal code.
+  const inQuezonCity = (address) => String(address.city || "").trim().toLowerCase() === "quezon city";
+  const fromSaved = (key, quezonCityOnly = false) => getSaved()
+    .filter((address) => !quezonCityOnly || inQuezonCity(address))
+    .map((address) => ({ value: address[key], note: "Used before" }));
   const cityOf = () => Object.keys(PH_CITIES)
     .find((city) => city.toLowerCase() === fields.city.value.trim().toLowerCase());
 
@@ -126,33 +119,22 @@ function attachAddressSuggestions(fields, getSaved) {
   attachSuggestions(fields.fullName, () => unique(fromSaved("fullName")));
   attachSuggestions(fields.address, () => unique(fromSaved("address")));
   attachSuggestions(fields.barangay, () => unique([
-    ...fromSaved("barangay"),
-    ...(!fields.city.value.trim() || cityOf() === "Quezon City"
-      ? QC_BARANGAYS.map((value) => ({ value, note: "Quezon City" })) : [])
+    ...fromSaved("barangay", true),
+    ...QC_BARANGAYS.map((value) => ({ value, note: "Quezon City" }))
   ]), (value) => {
     if (!fields.city.value.trim() && QC_BARANGAYS.includes(value)) {
       fields.city.value = "Quezon City";
       fillFromCity("Quezon City");
     }
   });
-  attachSuggestions(fields.city, () => {
-    const province = fields.province.value.trim().toLowerCase();
-    const known = Object.values(PH_CITIES).some(([name]) => name.toLowerCase() === province);
-    return unique([
-      ...fromSaved("city"),
-      ...Object.entries(PH_CITIES)
-        .filter(([city, [name]]) => !known || name.toLowerCase() === province || cityOf() === city)
-        .map(([value, [note]]) => ({ value, note }))
-    ]);
-  }, fillFromCity);
-  attachSuggestions(fields.province, () => unique([
-    ...fromSaved("province"),
-    ...Object.values(PH_CITIES).map(([value]) => ({ value }))
-  ]));
+  fields.city.placeholder = "Quezon City";
+  attachSuggestions(fields.city, () =>
+    Object.entries(PH_CITIES).map(([value, [note]]) => ({ value, note })), fillFromCity);
+  attachSuggestions(fields.province, () => unique(Object.values(PH_CITIES).map(([value]) => ({ value }))));
   attachSuggestions(fields.postalCode, () => {
     const city = cityOf();
     return unique([
-      ...fromSaved("postalCode"),
+      ...fromSaved("postalCode", true),
       ...(city
         ? [{ value: PH_CITIES[city][1], note: `${city} (main code)` }]
         : Object.entries(PH_CITIES).map(([name, [, value]]) => ({ value, note: name })))

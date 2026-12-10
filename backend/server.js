@@ -354,13 +354,18 @@ app.put("/api/me", route(async (req, res) => {
   res.json({ user: { email: user.email, ...changes } });
 }));
 
-function readShipping(value = {}) {
+// Orders are delivered within Quezon City only (the manuscript's scope).
+function readShipping(value = {}, quezonCityOnly = false) {
+  const city = text(value.city, 150, "the city");
+  if (quezonCityOnly && city.toLowerCase() !== "quezon city") {
+    throw new InputError("URBN delivers within Quezon City only. Please choose Quezon City as the city.");
+  }
   return {
     fullName: text(value.fullName, 120, "the full name"),
     phone: phone(value.phone),
     address: text(value.address, 150, "the street address"),
     barangay: text(value.barangay, 150, "the barangay"),
-    city: text(value.city, 150, "the city"),
+    city: quezonCityOnly ? "Quezon City" : city,
     province: text(value.province, 150, "the province"),
     postalCode: matching(text(value.postalCode, 4, "the postal code"), /^\d{4}$/, "Enter a 4-digit postal code."),
     notes: text(value.notes, 150, "the delivery notes", true)
@@ -405,7 +410,7 @@ app.post("/api/orders", route(async (req, res) => {
   const user = await requireUser(req, res);
   if (!user) return;
 
-  const shipping = readShipping(req.body?.shipping);
+  const shipping = readShipping(req.body?.shipping, true);
   const method = req.body?.payment?.method;
   if (!PAYMENT_METHODS.includes(method)) throw new InputError("Please choose a payment method.");
   const reference = method === "GCash"
