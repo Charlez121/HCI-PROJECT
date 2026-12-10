@@ -1,5 +1,5 @@
 // Extras shared by every customer page: skip link, footer with newsletter sign-up,
-// back-to-top button with scroll progress, and the "/" shortcut to search.
+// the Terms of Agreement window, back-to-top button with scroll progress, and the "/" shortcut to search.
 // Load it last on the page.
 (() => {
   const root = window.location.pathname.includes("/pages/") ? "../" : "";
@@ -68,7 +68,8 @@
     </div>
 
     <div class="footer-bottom">
-      <p>&copy; ${new Date().getFullYear()} URBN. Student HCI project prototype.</p>
+      <p>&copy; ${new Date().getFullYear()} URBN. Student HCI project prototype.
+        <button type="button" class="footer-terms" data-open-terms>Terms of Agreement</button></p>
       <p>Orders and accounts are saved on the URBN server.</p>
     </div>
   `;
@@ -113,6 +114,43 @@
     }
   });
 
+  // ---------- Terms of Agreement (opened from the footer and the sign-up form) ----------
+  const termsDialog = document.createElement("dialog");
+  termsDialog.className = "terms-dialog";
+  termsDialog.setAttribute("aria-labelledby", "terms-title");
+  termsDialog.innerHTML = `
+    <p class="terms-updated">Last updated December 10, 2026</p>
+    <h2 id="terms-title" tabindex="-1">Terms of Agreement</h2>
+    <p>By creating an account or placing an order on URBN, you agree to these terms.
+      URBN is a student HCI project prototype.</p>
+    <ol class="terms-list">
+      <li><strong>Your account.</strong> Use your real name, contact number and address so your
+        orders reach you, and keep your password to yourself.</li>
+      <li><strong>Orders and payment.</strong> Prices are in Philippine pesos. You can pay by Cash on
+        Delivery or GCash. We deliver within Quezon City only.</li>
+      <li><strong>Cancelling.</strong> You can cancel an order from your account while it is still
+        Pending. Once we start preparing it, it can no longer be cancelled.</li>
+      <li><strong>Reviews and designs.</strong> Reviews show the name you give, so keep them honest and
+        respectful. We may remove reviews that are not. Only submit designs you made yourself.</li>
+      <li><strong>Your information.</strong> We use your details only to run the shop, such as
+        delivering your orders and sending drop alerts if you join. We never sell them, and passwords
+        are stored scrambled so no one can read them. We respect your privacy under the Data Privacy
+        Act of 2012 (RA 10173).</li>
+      <li><strong>Changes.</strong> If these terms change, we will update them here.</li>
+    </ol>
+    <div class="terms-actions">
+      <button type="button" class="account-btn" data-close-terms>Close</button>
+    </div>`;
+  document.body.append(termsDialog);
+
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest?.("[data-open-terms]")) return;
+    termsDialog.showModal();
+    // Start reading at the title, not at the Close button at the bottom.
+    termsDialog.querySelector("#terms-title").focus();
+  });
+  termsDialog.querySelector("[data-close-terms]").addEventListener("click", () => termsDialog.close());
+
   // ---------- Back to top, with a ring that fills as you scroll ----------
   const backToTop = document.createElement("button");
   backToTop.type = "button";
@@ -154,7 +192,7 @@
 
     document.addEventListener("keydown", (event) => {
       const typingTarget = event.target.closest?.("input, textarea, select, [contenteditable]");
-      const modalIsOpen = document.querySelector(".modal:not([hidden])");
+      const modalIsOpen = document.querySelector(".modal:not([hidden]), dialog[open]");
       if (event.key !== "/" || typingTarget || modalIsOpen || event.ctrlKey || event.metaKey || event.altKey) return;
       event.preventDefault();
       searchBox.focus();
